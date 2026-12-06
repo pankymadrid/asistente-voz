@@ -22,7 +22,7 @@ Revisé los archivos de licencia reales de cada pieza. Cuando no venían en el e
 | sounddevice | 0.5.6 | MIT | Archivo LICENSE del paquete |
 | PortAudio (dentro de sounddevice) | — | MIT | README de portaudio-binaries |
 | ASIO SDK de Steinberg (solo en los archivos *-asio.dll de sounddevice) | — | Licencia propia de Steinberg | README de portaudio-binaries. **No los necesitamos: no incluirlos al empaquetar** |
-| pywin32 | 312 | PSF License | Metadatos del paquete |
+| pywin32 | 312 | PSF License según el paquete; sus archivos License.txt son tipo BSD (Mark Hammond) | Metadatos y archivos License.txt del paquete |
 | cffi | 2.1.1 | MIT-0 | LICENSE del paquete |
 | pycparser | 3.12 | BSD-3-Clause | LICENSE del paquete |
 | requests | 2.34.2 | Apache 2.0, con un archivo NOTICE | LICENSE y NOTICE del paquete |
@@ -127,7 +127,7 @@ El asistente usa o se inspira en estos proyectos libres. Gracias a sus autores.
   - Incluye Kaldi y OpenFST, ambos Apache 2.0.
 - **PortAudio.** De Ross Bencina, Phil Burk y colaboradores. MIT.
 - **sounddevice.** De Matthias Geier. MIT.
-- **pywin32.** De Mark Hammond y colaboradores. PSF.
+- **pywin32.** De Mark Hammond y colaboradores. PSF y licencias tipo BSD.
 - **wxPython**, si se usa en la versión 0.2. De Robin Dunn y el equipo de wxPython; wxWidgets de Julian Smart y su equipo. wxWindows Library Licence.
 - **Python.** De la Python Software Foundation. PSF.
 - **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser y colorama.** De sus respectivos autores, con las licencias de la tabla 1.
