@@ -1,0 +1,133 @@
+# Licencias del asistente de voz
+
+> **Esto no es asesoría legal; revisar con alguien experto antes de publicar.**
+
+Fecha de revisión: 6 de diciembre de 2026.
+Revisé los archivos de licencia reales de cada pieza. Cuando no venían en el equipo, revisé la página oficial.
+
+---
+
+## 1. Licencia de cada pieza
+
+### Piezas que ya usamos
+
+| Pieza | Versión | Licencia | Dónde lo verifiqué |
+|---|---|---|---|
+| Python | 3.12.10 | PSF License | Licencia de Python, incluida en la instalación |
+| Vosk (librería) | 0.3.45 | Apache 2.0 | Metadatos del paquete y archivo COPYING de github.com/alphacep/vosk-api |
+| Modelo vosk-model-small-es-0.42 | 0.42 | Apache 2.0 | Tabla de modelos de alphacephei.com/vosk/models. El README del modelo solo dice "Copyright 2022-2050 AC Technologies LLC" |
+| libvosk.dll (dentro de Vosk) | — | Apache 2.0. Incluye Kaldi y OpenFST, ambos Apache 2.0 | Paquete vosk |
+| libgcc_s_seh-1.dll, libstdc++-6.dll y libwinpthread-1.dll (dentro de Vosk) | — | GPL 3 con la "excepción de biblioteca de ejecución de GCC" (GCC Runtime Library Exception). La excepción permite distribuirlas con cualquier programa. libwinpthread es de MinGW-w64, con licencia tipo MIT/BSD | Paquete vosk |
+| nvdaControllerClient.dll | 2026.3.2 | LGPL 2.1 | lib\nvdaControllerClient-licencia.txt y readme.md del paquete oficial |
+| sounddevice | 0.5.6 | MIT | Archivo LICENSE del paquete |
+| PortAudio (dentro de sounddevice) | — | MIT | README de portaudio-binaries |
+| ASIO SDK de Steinberg (solo en los archivos *-asio.dll de sounddevice) | — | Licencia propia de Steinberg | README de portaudio-binaries. **No los necesitamos: no incluirlos al empaquetar** |
+| pywin32 | 312 | PSF License | Metadatos del paquete |
+| cffi | 2.1.1 | MIT-0 | LICENSE del paquete |
+| pycparser | 3.12 | BSD-3-Clause | LICENSE del paquete |
+| requests | 2.34.2 | Apache 2.0, con un archivo NOTICE | LICENSE y NOTICE del paquete |
+| urllib3 | 2.8.0 | MIT | LICENSE del paquete |
+| idna | 3.21 | BSD-3-Clause | LICENSE del paquete |
+| charset-normalizer | 3.5.3 | MIT | LICENSE del paquete |
+| certifi | 2026.11.20 | MPL 2.0 | LICENSE del paquete |
+| tqdm | 4.70.1 | MPL 2.0 y MIT | LICENCE del paquete |
+| srt | 3.5.3 | MIT | LICENSE del paquete |
+| websockets | 17.4 | BSD-3-Clause | LICENSE del paquete |
+| colorama | 0.4.6 | BSD | LICENSE del paquete |
+| pip | 26.3 | MIT | Solo es una herramienta de instalación, no se distribuye con el asistente |
+
+Nota: requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt y websockets llegaron como dependencias de Vosk, porque Vosk sirve también para descargar modelos y transcribir. Varias de ellas quizás no se necesiten en el programa final.
+
+### Piezas que podríamos usar o reutilizar
+
+| Pieza | Licencia | Detalle |
+|---|---|---|
+| NVDA | GPL 2 o posterior, con dos excepciones | Archivo copying.txt. **Excepción 1:** los complementos y controladores se consideran obra derivada de NVDA y deben tener licencia GPL 2 o posterior. Pueden usar piezas con otras licencias si esas piezas no impiden la licencia GPL 2 o posterior y no se conectan con NVDA fuera del complemento. **Excepción 2:** archivos de Microsoft (msvc*.dll, mfc*.dll) |
+| Piezas dentro de NVDA | eSpeak: GPL 3. LibLouis: LGPL 3. BrlAPI: LGPL 3. Las librerías Python que NVDA incluye son BSD, MIT, Python, LGPL 3 o posterior y Apache | Archivo copying.txt de NVDA. Dato importante: NVDA ya combina código GPL 2 o posterior con piezas GPL 3 y Apache. O sea, en la práctica NVDA se distribuye bajo los términos de GPL 3 |
+| Orca | LGPL 2.1 o posterior | Archivo COPYING y encabezados de los archivos, como "version 2.1 of the License, or (at your option) any later version" |
+| wxPython | wxWindows Library Licence 3.1 | Es la LGPL con una excepción: permite distribuir la versión compilada bajo los términos propios del autor (página oficial wxpython.org/pages/license) |
+
+---
+
+## 2. Qué licencia debería tener nuestro asistente
+
+### Lo que hay que resolver
+
+- **Código de NVDA:** GPL 2 o posterior. Para usarlo, nuestro código debe ser GPL 2 o GPL 3; no puede ser una licencia más permisiva.
+- **Código de Orca:** LGPL 2.1 o posterior. La LGPL permite pasarlo a GPL 2 o GPL 3 sin problema.
+- **Vosk:** Apache 2.0. **No es compatible con GPL 2 "solo"**, pero **sí con GPL 3**.
+- **Complemento de NVDA:** NVDA exige que tenga licencia GPL 2 o posterior. Si lo hiciéramos "GPL 3 o posterior", no cumpliríamos esa regla.
+
+### Recomendación: **GPL 2 o posterior** ("GPL-2.0-or-later") para nuestro código
+
+Es la misma licencia de NVDA. Funciona así:
+
+1. Cada archivo de nuestro código dice "GPL 2 o posterior". Así cumple la regla de NVDA para el complemento y podemos copiar código de NVDA.
+2. El código de Orca, que es LGPL 2.1 o posterior, se puede incluir bajo GPL 2 o posterior.
+3. El programa completo, distribuido junto con Vosk (Apache 2.0) y las librerías GCC (GPL 3 con excepción), se usa bajo los términos de **GPL 3**. El "o posterior" lo permite. Es lo mismo que hace NVDA con eSpeak y sus librerías Apache.
+4. Para no complicar el complemento de NVDA, este debe ser pequeño y **no incluir Vosk**. Vosk vive en el programa independiente, y el complemento solo se comunica con él. Así el complemento queda puro GPL 2 o posterior.
+
+**Alternativa más simple:** "GPL 3 o posterior" para todo. Es más clara con Apache 2.0, y también permite usar código de NVDA y de Orca. **Pero** el complemento de NVDA tendría que tener aparte la licencia GPL 2 o posterior. Por eso recomiendo GPL 2 o posterior desde el principio.
+
+**No recomiendo** MIT ni Apache para nuestro código: no permitirían copiar código de NVDA.
+
+---
+
+## 3. Obligaciones al publicarlo
+
+1. **Código fuente disponible.**
+   - Quien reciba el programa debe poder conseguir el código fuente completo, junto con los scripts para armarlo.
+   - Lo más simple es publicarlo en un repositorio público, como GitHub, GitLab o Codeberg, y poner el enlace en el programa y en la página de descarga.
+   - Si se distribuye en la distribución de Linux, el paquete fuente también debe estar disponible.
+2. **Texto de las licencias.**
+   - Incluir el archivo COPYING con el texto de GPL 2 y GPL 3.
+   - Incluir el texto de cada licencia de terceros: Apache 2.0, LGPL 2.1, MIT, BSD, MPL 2.0, PSF y wxWindows. Pueden ir en una carpeta `licencias/`.
+3. **Avisos de copyright.**
+   - Cada archivo nuestro lleva un encabezado corto: año, autor, "GPL 2 o posterior" y "sin garantía".
+   - Hay que mantener intactos los avisos de copyright de los archivos copiados de NVDA, Orca u otros.
+4. **Marcar los cambios.** Si se modifica código de otros, hay que anotar en el archivo que fue modificado y cuándo. GPL y Apache lo piden.
+5. **Archivos NOTICE de Apache.** Si una pieza Apache trae un archivo NOTICE, como requests, hay que incluirlo.
+6. **nvdaControllerClient.dll (LGPL 2.1).**
+   - Distribuirla sin modificar, con su licencia.
+   - Indicar dónde se consigue su código: el repositorio de NVDA.
+   - Permitir que la persona la reemplace por otra versión. Al ser un archivo aparte, esto ya se cumple.
+7. **Sin garantía.** Hay que decir claramente que el programa se entrega "sin garantía".
+8. **Marcas.** Las licencias de software no dan permiso para usar marcas. No conviene llamar al programa "NVDA algo" ni "Orca algo", ni usar sus logos. Sí se puede decir "funciona con NVDA y Orca".
+9. **ASIO.** No incluir los archivos *-asio.dll de sounddevice, porque tienen otra licencia y no los necesitamos.
+
+---
+
+## 4. ¿Se pueden pedir donaciones y cobrar?
+
+- **Donaciones: sí,** sin ningún problema. NV Access, los creadores de NVDA, vive de donaciones.
+- **Cobrar por el programa: sí, la GPL lo permite.** Se puede cobrar por cada copia, por ejemplo por la descarga o por un USB con el programa.
+  - Pero hay que entregar el código fuente, y quien lo compra puede regalarlo o venderlo a su vez.
+  - En la práctica, casi nadie paga por algo que se puede bajar gratis, así que este modelo funciona poco.
+- **Cobrar por servicios: sí, y es lo más común:**
+  - instalación y configuración;
+  - capacitación y cursos;
+  - soporte técnico;
+  - adaptaciones a pedido;
+  - equipos con la distribución de Linux accesible ya instalada.
+- **Servicios de IA:** si más adelante el asistente usa IA en internet, se puede ofrecer un plan pagado que incluya el costo de esas consultas. Lo que se cobra es el servicio, no el programa.
+- **Lo que no se puede hacer:** cerrar el código, prohibir que otros lo compartan, o agregar condiciones que la GPL no permite.
+
+---
+
+## 5. Créditos
+
+El asistente usa o se inspira en estos proyectos libres. Gracias a sus autores.
+
+- **NVDA (NonVisual Desktop Access).** De NV Access Limited y colaboradores. GPL 2 o posterior. https://www.nvaccess.org — https://github.com/nvaccess/nvda
+  - Usamos nvdaControllerClient (LGPL 2.1) para hablar por NVDA.
+  - Tomamos como referencia sus comandos, su configuración y su inicio automático.
+- **Orca.** Proyecto GNOME; copyright de Sun Microsystems, Igalia S.L. y colaboradores. LGPL 2.1 o posterior. https://orca.gnome.org — https://gitlab.gnome.org/GNOME/orca
+  - Tomamos como referencia sus comandos, su control remoto por D-Bus y sus extensiones.
+- **Vosk y el modelo pequeño en español.** De Alpha Cephei y AC Technologies LLC. Apache 2.0. https://alphacephei.com/vosk
+  - Incluye Kaldi y OpenFST, ambos Apache 2.0.
+- **PortAudio.** De Ross Bencina, Phil Burk y colaboradores. MIT.
+- **sounddevice.** De Matthias Geier. MIT.
+- **pywin32.** De Mark Hammond y colaboradores. PSF.
+- **wxPython**, si se usa en la versión 0.2. De Robin Dunn y el equipo de wxPython; wxWidgets de Julian Smart y su equipo. wxWindows Library Licence.
+- **Python.** De la Python Software Foundation. PSF.
+- **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser y colorama.** De sus respectivos autores, con las licencias de la tabla 1.
