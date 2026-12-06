@@ -1,0 +1,56 @@
+# -*- mode: python -*-
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+#
+# Receta de PyInstaller: arma el programa con Python incluido, en una carpeta.
+# No usar directo: lo llama empaquetar\construir_windows.py.
+#
+# Crea dos ejecutables que comparten todo lo demás:
+#   AsistenteVoz.exe        el asistente, sin consola
+#   AsistenteVoz-texto.exe  el modo texto, con consola (para probar)
+# Los datos (modelo, sonidos, ordenes.ini, licencias...) los copia
+# construir_windows.py al lado de los .exe.
+
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_dynamic_libs
+
+PROYECTO = Path(SPECPATH).parent
+ICONO = str(PROYECTO / "empaquetar" / "asistente.ico")
+VERSION = str(PROYECTO / "construccion" / "version_windows.txt")
+
+a = Analysis(
+    [str(PROYECTO / "iniciar.pyw"), str(PROYECTO / "empaquetar" / "modo_texto.py")],
+    pathex=[str(PROYECTO)],
+    binaries=collect_dynamic_libs("vosk"),
+    hiddenimports=["win32timezone"],
+    excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib"],
+    noarchive=False,
+)
+
+
+def _sirve(entrada):
+    """Saca los archivos ASIO de PortAudio (licencia propia de Steinberg, no se
+    necesitan) y las variantes de 32 bits y ARM, que este programa no usa."""
+    nombre = Path(entrada[0]).name.lower()
+    return not ("-asio" in nombre or "32bit" in nombre or "arm64" in nombre)
+
+
+a.binaries = [b for b in a.binaries if _sirve(b)]
+# La clave privada de los códigos de agradecimiento nunca va en el programa.
+a.datas = [d for d in a.datas if "claves-privadas" not in d[1].replace("\\", "/")]
+
+pyz = PYZ(a.pure)
+
+asistente = EXE(
+    pyz, [s for s in a.scripts if s[0] != "modo_texto"],
+    exclude_binaries=True, name="AsistenteVoz", console=False,
+    icon=ICONO, version=VERSION, contents_directory=".",
+)
+texto = EXE(
+    pyz, [s for s in a.scripts if s[0] != "iniciar"],
+    exclude_binaries=True, name="AsistenteVoz-texto", console=True,
+    icon=ICONO, version=VERSION, contents_directory=".",
+)
+coll = COLLECT(asistente, texto, a.binaries, a.datas, name="AsistenteVoz")
