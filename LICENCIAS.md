@@ -34,6 +34,7 @@ Revisé los archivos de licencia reales de cada pieza. Cuando no venían en el e
 | srt | 3.5.3 | MIT | LICENSE del paquete |
 | websockets | 17.4 | BSD-3-Clause | LICENSE del paquete |
 | colorama | 0.4.6 | BSD | LICENSE del paquete |
+| numpy | 2.5.5 | BSD-3-Clause, 0BSD, MIT, Zlib y CC0 (llegó con wxPython) | LICENSE.txt del paquete |
 | pip | 26.3 | MIT | Solo es una herramienta de instalación, no se distribuye con el asistente |
 
 Nota: requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt y websockets llegaron como dependencias de Vosk, porque Vosk sirve también para descargar modelos y transcribir. Varias de ellas quizás no se necesiten en el programa final.

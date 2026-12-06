@@ -27,6 +27,7 @@ El resumen y la explicación están en LICENCIAS.md. Esto no es asesoría legal.
 | srt-MIT.txt | srt |
 | websockets-BSD-3.txt | websockets |
 | colorama-BSD.txt | colorama |
+| numpy-BSD-3-y-otras.txt | numpy (lo instala wxPython). BSD-3-Clause, 0BSD, MIT, Zlib y CC0; incluye las licencias de las bibliotecas que trae dentro |
 
 Importante al empaquetar: no incluir los archivos `*-asio.dll` de sounddevice
 (`_sounddevice_data/portaudio-binaries`). Tienen el SDK ASIO de Steinberg, con

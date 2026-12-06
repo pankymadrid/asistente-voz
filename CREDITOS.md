@@ -21,7 +21,7 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **pywin32.** De Mark Hammond y colaboradores. PSF y licencias tipo BSD.
 - **Python.** De la Python Software Foundation. PSF.
 - **Bibliotecas de ejecución de GCC** (dentro de Vosk). De la Free Software Foundation. GPL 3 con la excepción de biblioteca de ejecución de GCC.
-- **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser y colorama.** De sus respectivos autores. Licencias MIT, BSD, Apache 2.0 y MPL 2.0; ver la carpeta licencias.
+- **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser, colorama y numpy.** De sus respectivos autores. Licencias MIT, BSD, Apache 2.0 y MPL 2.0; ver la carpeta licencias.
 
 Los sonidos de aviso los genera el propio asistente con fórmulas matemáticas.
 Son parte del proyecto, bajo la misma licencia GPL 2 o posterior.

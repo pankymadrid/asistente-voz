@@ -1,0 +1,16 @@
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+colorama==0.4.6
+idna==3.21
+numpy==2.5.5
+pycparser==3.12
+pywin32==312
+requests==2.34.2
+sounddevice==0.5.6
+srt==3.5.3
+tqdm==4.70.1
+urllib3==2.8.0
+vosk==0.3.45
+websockets==17.4
+wxPython==4.3.2
