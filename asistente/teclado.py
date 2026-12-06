@@ -191,3 +191,12 @@ class GanchoTeclado(threading.Thread):
     def detener(self):
         if self._id_hilo:
             ctypes.windll.user32.PostThreadMessageW(self._id_hilo, 0x0012, 0, 0)  # WM_QUIT
+
+
+def crear_gancho(detector, al_accion):
+    """El gancho de teclado que corresponde al sistema: Windows o X11 (Linux)."""
+    if sys.platform == "win32":
+        return GanchoTeclado(detector, al_accion)
+    from .teclado_linux import GanchoX11
+
+    return GanchoX11(detector, al_accion)

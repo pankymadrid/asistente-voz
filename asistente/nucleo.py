@@ -12,7 +12,7 @@ import queue
 import threading
 import time
 
-from . import conexion
+from . import conexion, permiso_sistema
 from .actuar import Acciones
 from .configuracion import TECLAS
 
@@ -40,6 +40,7 @@ class Nucleo:
         self._preguntas_hechas = 0
         self.hay_internet = conexion.hay_internet
         self.describir_conexion = conexion.describir_conexion
+        self.verificar_identidad = permiso_sistema.confirmar  # contraseña del equipo
         self.esperando_internet = []   # pedidos guardados hasta que vuelva la conexión
         self._insistencias = {}        # orden -> cuántas veces se pidió sin internet
         self._vigilando = False
@@ -79,7 +80,7 @@ class Nucleo:
     def manejar(self, tipo, dato=None):
         try:
             if tipo == "listo":
-                self.decir("Asistente listo.")
+                self.decir(self.saludo("Asistente listo."))
             elif tipo == "error_modelo":
                 self.sonidos.tocar("error")
                 self.decir("No pude cargar el reconocimiento de voz. Revisa la carpeta modelos.")
@@ -100,6 +101,13 @@ class Nucleo:
 
     def decir(self, texto, recordar=True):
         self.voz.decir(texto, recordar)
+
+    def saludo(self, frase):
+        """Agrega el nombre de la persona si el equipo es personal y lo dio."""
+        nombre = ""
+        if self.config.get("perfil", "tipo_equipo") == "personal":
+            nombre = self.config.get("perfil", "nombre")
+        return f"{frase.rstrip('.')}, {nombre}." if nombre else frase
 
     def nombre_tecla(self):
         return TECLAS[self.config.get("teclado", "tecla")]
@@ -173,7 +181,7 @@ class Nucleo:
         self._preguntar(f"Escuché: {texto}. ¿Quisiste decir: {sugerencia}?",
                         lambda: self.procesar_texto(sugerencia))
 
-    def ejecutar(self, intencion, confirmado=False):
+    def ejecutar(self, intencion, confirmado=False, autorizado=False):
         orden = intencion.orden
         log.info("ORDEN: %s (nivel %d) dato=%r", orden.clave, orden.nivel, intencion.parametro)
         if orden.nivel >= 4:
@@ -191,7 +199,10 @@ class Nucleo:
             self._preguntar(frase, lambda: self.ejecutar(intencion, True))
             return
 
-        r = self.acciones.ejecutar(intencion, confirmado)
+        r = self.acciones.ejecutar(intencion, confirmado, autorizado)
+        if r.permiso and not autorizado:
+            self.pedir_permiso(r.permiso, lambda: self.ejecutar(intencion, confirmado, True))
+            return
         if r.sugerencia:
             self._sugerir(intencion.texto, r.sugerencia)
             return
@@ -267,14 +278,40 @@ class Nucleo:
             log.info("Volvió internet: hago %s", intencion.orden.clave)
             self.ejecutar(intencion)
 
+    # ------------------------------------------------------------ permisos
+
+    def pedir_permiso(self, motivo, al_confirmar):
+        """Pide la contraseña del equipo (la revisa el sistema) y, si se da, sigue."""
+        self.sonidos.tocar("pregunta")
+        self.decir(f"{motivo} Confírmalo con la contraseña del equipo.")
+        r = self.verificar_identidad(motivo)
+        log.info("PERMISO: %s", r)  # solo el resultado: nunca la contraseña
+        if r == permiso_sistema.OK:
+            al_confirmar()
+        elif r == permiso_sistema.SIN_CONTRASENA:
+            tecla = self.nombre_tecla()
+            self._preguntar(f"Tu cuenta no tiene contraseña. Para confirmar, aprieta {tecla} "
+                            f"más Enter; para cancelar, {tecla} más Escape.",
+                            al_confirmar, instrucciones=False)
+        elif r == permiso_sistema.CANCELADO:
+            self.sonidos.tocar("cancelar")
+            self.decir("No se dio el permiso.")
+        elif r == permiso_sistema.INCORRECTA:
+            self.sonidos.tocar("error")
+            self.decir("No se pudo confirmar que eres tú. No se dio el permiso. "
+                       "Si usaste el PIN, prueba con la contraseña de la cuenta.")
+        else:
+            self.sonidos.tocar("error")
+            self.decir("No pude abrir la ventana de contraseña del sistema. No se dio el permiso.")
+
     # ------------------------------------------------------------ preguntas
 
-    def _preguntar(self, frase, al_confirmar):
+    def _preguntar(self, frase, al_confirmar, instrucciones=True):
         self.pendiente = (al_confirmar, time.time())
         if self.detector is not None:
             self.detector.esperando_confirmacion = True
         self._preguntas_hechas += 1
-        if self._preguntas_hechas <= VECES_CON_INSTRUCCIONES:
+        if instrucciones and self._preguntas_hechas <= VECES_CON_INSTRUCCIONES:
             tecla = self.nombre_tecla()
             frase += f" {tecla} más Enter para sí; {tecla} más Escape para cancelar."
         self.sonidos.tocar("pregunta")

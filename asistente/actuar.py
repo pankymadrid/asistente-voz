@@ -51,13 +51,14 @@ class Resultado:
     sugerencia: str = None      # "¿quisiste decir...?"
     error: str = None
     salir: bool = False
+    permiso: str = None         # hay que confirmar con la contraseña del equipo (motivo)
 
 
 def carpeta_windows(nombre_interno):
     """Ruta real de una carpeta personal (sirve aunque esté en OneDrive)."""
     guid_texto = CARPETAS_WINDOWS.get(nombre_interno)
     if sys.platform != "win32" or not guid_texto:
-        return str(Path.home() / nombre_interno)
+        return carpeta_linux(nombre_interno)
     from ctypes import wintypes
 
     class GUID(ctypes.Structure):
@@ -72,6 +73,35 @@ def carpeta_windows(nombre_interno):
         return ruta.value
     finally:
         ctypes.windll.ole32.CoTaskMemFree(ruta)
+
+
+CARPETAS_XDG = {"Documents": "DOCUMENTS", "Desktop": "DESKTOP", "Downloads": "DOWNLOAD",
+                "Music": "MUSIC", "Pictures": "PICTURES", "Videos": "VIDEOS"}
+
+
+def carpeta_linux(nombre_interno):
+    """Carpeta personal en Linux, en el idioma del sistema (xdg-user-dir), p. ej. ~/Documentos."""
+    import shutil
+    import subprocess
+
+    clave = CARPETAS_XDG.get(nombre_interno)
+    if clave and shutil.which("xdg-user-dir"):
+        try:
+            r = subprocess.run(["xdg-user-dir", clave], capture_output=True, text=True, timeout=3)
+            if r.returncode == 0 and r.stdout.strip():
+                return r.stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return str(Path.home() / nombre_interno)
+
+
+def abrir_con_sistema(destino):
+    if sys.platform == "win32":
+        os.startfile(destino)
+    else:
+        import subprocess
+
+        subprocess.Popen(["xdg-open", destino])
 
 
 def _programas_menu_inicio():
@@ -164,16 +194,21 @@ class Acciones:
         self.anotado = []          # lo que se habría hecho en modo simulación
         self._programas = None
         self._programas_hora = 0
+        self.autorizado = False  # True si ya se confirmó con la contraseña del equipo
 
     @property
     def config(self):
         return self.nucleo.config
 
-    def ejecutar(self, intencion, confirmado=False):
+    def ejecutar(self, intencion, confirmado=False, autorizado=False):
         funcion = getattr(self, "accion_" + intencion.orden.accion, None)
         if funcion is None:
             return Resultado(error=f"La orden {intencion.orden.clave} no tiene acción conocida.")
-        return funcion(intencion, confirmado)
+        self.autorizado = autorizado
+        try:
+            return funcion(intencion, confirmado)
+        finally:
+            self.autorizado = False
 
     def _hacer(self, tipo, dato, funcion):
         """Hace algo de verdad, o lo anota si es simulación."""
@@ -288,9 +323,18 @@ class Acciones:
     def accion_salir(self, intencion, confirmado):
         return Resultado(respuesta="Hasta luego.", salir=True)
 
+    def carpetas_personales(self):
+        return [carpeta_windows(n) for n in CARPETAS_WINDOWS]
+
     def carpetas_permitidas(self):
-        personales = [carpeta_windows(n) for n in CARPETAS_WINDOWS]
+        """Las personales (si ya se dio permiso con la contraseña) y las extra."""
+        personales = (self.carpetas_personales()
+                      if self.config.get("carpetas", "personales_autorizadas") else [])
         return personales + self.config.get("carpetas", "extra")
+
+    def _guardar_config(self):
+        if not self.simular:
+            self.config.guardar()
 
     def programas(self):
         if self._programas is None or time.time() - self._programas_hora > 300:
@@ -337,18 +381,28 @@ class Acciones:
             return Resultado(error=f"No encontré {bonito} en este equipo.")
 
         if es_carpeta and not any(_ruta_dentro_de(destino, c) for c in self.carpetas_permitidas()):
-            if not confirmado:
-                return Resultado(
-                    preguntar=f"La carpeta {bonito} no está en tus carpetas permitidas. "
-                              f"¿La abro y la agrego a las permitidas?",
-                    importante=True)
-            extra = self.config.get("carpetas", "extra")
-            extra.append(destino)
-            self.config.set("carpetas", "extra", extra)
-            if not self.simular:
-                self.config.guardar()
+            if any(_ruta_dentro_de(destino, c) for c in self.carpetas_personales()):
+                # Carpeta personal: la primera vez se da permiso con la contraseña del equipo.
+                if not self.autorizado:
+                    return Resultado(permiso="Para usar tus carpetas personales necesito tu "
+                                             "permiso, solo esta vez.")
+                self.config.set("carpetas", "personales_autorizadas", True)
+                self._guardar_config()
+            else:
+                if not confirmado:
+                    return Resultado(
+                        preguntar=f"La carpeta {bonito} no está en tus carpetas permitidas. "
+                                  f"¿La abro y la agrego a las permitidas?",
+                        importante=True)
+                if not self.autorizado:
+                    return Resultado(permiso=f"Para agregar la carpeta {bonito} a las permitidas "
+                                             "necesito tu permiso.")
+                extra = self.config.get("carpetas", "extra")
+                extra.append(destino)
+                self.config.set("carpetas", "extra", extra)
+                self._guardar_config()
 
-        self._hacer("abrir", destino, lambda: os.startfile(destino))
+        self._hacer("abrir", destino, lambda: abrir_con_sistema(destino))
         return Resultado(confirmacion=f"Abriendo {bonito}.")
 
     # ---------------------------------------------------------- nivel 3

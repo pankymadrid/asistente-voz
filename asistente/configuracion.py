@@ -16,10 +16,33 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-PROYECTO = Path(__file__).resolve().parent.parent
+def _carpeta_proyecto():
+    """Carpeta del programa: la del código o, si está instalado, la del .exe."""
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
+PROYECTO = _carpeta_proyecto()
 MODELO = PROYECTO / "modelos" / "vosk-model-small-es-0.42"
 ORDENES = PROYECTO / "ordenes.ini"
 DLL_NVDA = PROYECTO / "lib" / "nvdaControllerClient.dll"
+ARCHIVO_PROYECTO = PROYECTO / "proyecto.ini"
+
+
+def enlace(nombre):
+    """Dirección web guardada en proyecto.ini (sección [enlaces]), o "" si no hay.
+
+    Es el único lugar donde se escriben las direcciones del proyecto, por
+    ejemplo la página de donaciones, que todavía no existe.
+    """
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read(ARCHIVO_PROYECTO, encoding="utf-8")
+    except configparser.Error:
+        log.exception("proyecto.ini dañado")
+        return ""
+    return cp.get("enlaces", nombre, fallback="").strip()
 
 
 def carpeta_datos():
@@ -76,6 +99,22 @@ CONFIRMACION = {
     "frase": "Solo frase",
     "ambos": "Sonido y frase",
 }
+COLORES = {
+    "sistema": "Los mismos colores de Windows",
+    "normal": "Normales (fondo claro y letras oscuras)",
+    "oscuro": "Oscuros con letras blancas",
+    "alto_contraste": "Alto contraste (fondo negro, letras blancas y amarillas)",
+}
+TIPO_EQUIPO = {
+    "": "Sin elegir todavía",
+    "personal": "Personal: lo uso solo yo",
+    "compartido": "Compartido: lo usan varias personas",
+}
+USO = {
+    "": "Sin elegir",
+    "personal": "Uso personal",
+    "empresa": "Institución o empresa",
+}
 
 # (sección, clave): (tipo, valor por defecto, opciones o rango)
 ESQUEMA = {
@@ -93,6 +132,21 @@ ESQUEMA = {
     ("ia", "clave"): ("texto", "", None),
     ("ordenes", "confirmacion"): ("opcion", "mixta", CONFIRMACION),
     ("carpetas", "extra"): ("lista", [], None),
+    # Nuevo en 0.2.1 (instalador-y-primer-inicio.md y pendientes de version-0.2.md).
+    ("carpetas", "personales_autorizadas"): ("bool", False, None),
+    ("microfono", "aviso_hablado"): ("bool", True, None),
+    ("microfono", "tono"): ("bool", False, None),
+    ("general", "colores"): ("opcion", "sistema", COLORES),
+    ("perfil", "tipo_equipo"): ("opcion", "", TIPO_EQUIPO),
+    ("perfil", "nombre"): ("texto", "", None),
+    ("donaciones", "instalado"): ("texto", "", None),
+    ("donaciones", "ultimo_pedido"): ("texto", "", None),
+    ("donaciones", "ya_dono"): ("bool", False, None),
+    ("donaciones", "codigo"): ("texto", "", None),
+    ("donaciones", "agradecimiento_anio"): ("entero", 0, (0, 1000)),
+    ("registro", "nombre"): ("texto", "", None),
+    ("registro", "correo"): ("texto", "", None),
+    ("registro", "uso"): ("opcion", "", USO),
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")
@@ -159,6 +213,10 @@ class Configuracion:
             if not self._cp.has_section(seccion):
                 self._cp.add_section(seccion)
             self._cp.set(seccion, clave, texto)
+
+    def borrar_seccion(self, seccion):
+        with self._candado:
+            self._cp.remove_section(seccion)
 
     def nombres(self):
         """Nombres propios de la persona: 'alias1 | alias2' -> ruta."""

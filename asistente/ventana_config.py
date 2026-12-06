@@ -16,7 +16,9 @@ import sys
 
 import wx
 
+from . import colores
 from . import configuracion as cfg
+from . import microfono
 from .configuracion import ORDENES
 from .escuchar import listar_microfonos
 from .sonidos import AVISOS
@@ -25,6 +27,22 @@ from .voz import elegir_voz, listar_voces_sapi
 log = logging.getLogger(__name__)
 
 TEXTO_MIC_PREDETERMINADO = "Micrófono predeterminado de Windows"
+COLOR_PUNTO = {"apagado": (128, 128, 128), "nada": (128, 128, 128),
+               "bajo": (230, 180, 0), "bien": (0, 190, 60)}
+
+
+def _bitmap_punto(estado):
+    """Punto de 14 píxeles: gris (sin sonido), amarillo (bajo) o verde (bien)."""
+    bmp = wx.Bitmap(14, 14)
+    dc = wx.MemoryDC(bmp)
+    dc.SetBackground(wx.Brush(wx.SystemSettings.GetColour(wx.SYS_COLOUR_BTNFACE)))
+    dc.Clear()
+    color = wx.Colour(*COLOR_PUNTO[estado])
+    dc.SetBrush(wx.Brush(color))
+    dc.SetPen(wx.Pen(color))
+    dc.DrawCircle(7, 7, 6)
+    dc.SelectObject(wx.NullBitmap)
+    return bmp
 TEXTO_VOZ_AUTOMATICA = "Voz predeterminada de Windows (si no es en español, la primera en español)"
 
 
@@ -227,17 +245,25 @@ def _pedir_nombre_propio(padre):
 
 
 class VentanaConfiguracion(wx.Dialog):
-    def __init__(self, padre, config, sonidos=None):
+    def __init__(self, padre, config, sonidos=None, voz=None, donaciones=None):
         super().__init__(padre, title="Configuración del asistente de voz",
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.config = config
         self.sonidos = sonidos
+        self.voz = voz
+        self.donaciones = donaciones
+        self._medidores = {}
+        self._puntos = {}
+        self._estado_puntos = {}
+        self._prueba = None
+        self._tono = None
         self._voz_propia = config.get("voz", "voz_propia")
         self._velocidad = config.get("voz", "velocidad")
         self._nombres = config.nombres()
         self._carpetas = config.get("carpetas", "extra")
         self._chasquidos = {a: config.get("sonidos", f"chasquidos_{a}") for a in AVISOS}
-        panel = wx.Panel(self)
+        contenedor = wx.ScrolledWindow(self)
+        panel = self.panel = wx.Panel(contenedor)
         s = wx.BoxSizer(wx.VERTICAL)
 
         # 1. Iniciar al encender.
@@ -259,8 +285,37 @@ class VentanaConfiguracion(wx.Dialog):
         actual = config.get("microfono", "nombre")
         if actual and actual not in mics:
             mics.append(actual)
-        self.mic = _choice(panel, s, "&Micrófono:", {"": TEXTO_MIC_PREDETERMINADO, **{m: m for m in mics}})
-        _elegir(self.mic, actual)
+        # Un botón de opción por micrófono, con un punto al lado que se ilumina al captar sonido.
+        _etiqueta(panel, s, "&Micrófono (el punto de al lado se ilumina cuando capta sonido):")
+        self.mics = {}
+        for i, nombre in enumerate([""] + mics):
+            fila = wx.BoxSizer(wx.HORIZONTAL)
+            punto = wx.StaticBitmap(panel, bitmap=_bitmap_punto("apagado"))
+            radio = wx.RadioButton(panel, label=nombre or TEXTO_MIC_PREDETERMINADO,
+                                   style=wx.RB_GROUP if i == 0 else 0)
+            radio.SetValue(nombre == actual)
+            radio.Bind(wx.EVT_RADIOBUTTON, self._mic_cambiado)
+            fila.Add(punto, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 6)
+            fila.Add(radio, 1, wx.ALIGN_CENTER_VERTICAL)
+            s.Add(fila, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+            self.mics[nombre] = radio
+            self._puntos[nombre] = punto
+        if not any(r.GetValue() for r in self.mics.values()):
+            self.mics[""].SetValue(True)
+        self.aviso_hablado = _agregar(s, wx.CheckBox(
+            panel, label="Al ele&gir un micrófono, decirme si me escucha bien"))
+        self.aviso_hablado.SetValue(config.get("microfono", "aviso_hablado"))
+        fila = wx.BoxSizer(wx.HORIZONTAL)
+        b = wx.Button(panel, label="Comprobar si me escuc&ha")
+        b.Bind(wx.EVT_BUTTON, lambda e: self._prueba_hablada())
+        fila.Add(b, 0, wx.RIGHT, 8)
+        b = wx.Button(panel, label="Probar: escucharme por los a&udífonos")
+        b.Bind(wx.EVT_BUTTON, self._escucharse)
+        fila.Add(b)
+        s.Add(fila, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
+        self.tono = _agregar(s, wx.CheckBox(
+            panel, label="Avanzado: un tono suave que sube y baja con mi vo&z al comprobar"))
+        self.tono.SetValue(config.get("microfono", "tono"))
 
         # 4. Voz.
         self.motor = _choice(panel, s, "&Voz:", cfg.MOTORES)
@@ -294,6 +349,18 @@ class VentanaConfiguracion(wx.Dialog):
         self.confirmar = _choice(panel, s, "&Forma de confirmar las órdenes:", cfg.CONFIRMACION)
         _elegir(self.confirmar, config.get("ordenes", "confirmacion"))
 
+        # 9. Colores de las ventanas (se aplican al volver a abrir la ventana).
+        self.colores = _choice(panel, s, "C&olores de las ventanas:", cfg.COLORES)
+        _elegir(self.colores, config.get("general", "colores"))
+
+        # 10. Perfil: personal o compartido, y nombre.
+        b = _agregar(s, wx.Button(panel, label="&Quién usa este computador y cómo tratarte (perfil)..."))
+        b.Bind(wx.EVT_BUTTON, self._perfil)
+
+        # 11. Donaciones, código de agradecimiento y registro voluntario.
+        b = _agregar(s, wx.Button(panel, label="Donaciones &y registro voluntario..."))
+        b.Bind(wx.EVT_BUTTON, self._donaciones)
+
         botones = wx.StdDialogButtonSizer()
         aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
         aceptar.SetDefault()
@@ -302,10 +369,109 @@ class VentanaConfiguracion(wx.Dialog):
         botones.Realize()
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
 
+        self._perfil_tipo = config.get("perfil", "tipo_equipo")
+        self._perfil_nombre = config.get("perfil", "nombre")
+        # La ventana es larga: se puede desplazar si no cabe en la pantalla.
         panel.SetSizer(s)
-        s.Fit(self)
+        s.Fit(panel)
+        caja = wx.BoxSizer(wx.VERTICAL)
+        caja.Add(panel, 1, wx.EXPAND)
+        contenedor.SetSizer(caja)
+        contenedor.SetScrollRate(0, 20)
+        alto = min(panel.GetBestSize().height, int(wx.GetDisplaySize().height * 0.85))
+        contenedor.SetMinSize((panel.GetBestSize().width + 30, alto))
+        exterior = wx.BoxSizer(wx.VERTICAL)
+        exterior.Add(contenedor, 1, wx.EXPAND)
+        self.SetSizer(exterior)
+        exterior.Fit(self)
         self.SetMinSize(self.GetSize())
+        colores.aplicar(self, config.get("general", "colores"))
+        self._temporizador = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self._actualizar_puntos, self._temporizador)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._al_destruir)
         self.iniciar.SetFocus()
+
+    # -------------------------------------------------------- micrófono
+
+    def empezar_medidores(self):
+        """Abre cada micrófono para que su punto se ilumine (solo con la ventana visible)."""
+        for nombre in self.mics:
+            m = microfono.Medidor(nombre)
+            if m.abrir():
+                self._medidores[nombre] = m
+        self._temporizador.Start(100)
+
+    def _al_destruir(self, evento):
+        if evento.GetEventObject() is self:
+            self._temporizador.Stop()
+            if self._tono is not None:
+                self._tono.cerrar()
+            for m in self._medidores.values():
+                m.cerrar()
+            self._medidores.clear()
+        evento.Skip()
+
+    def _actualizar_puntos(self, evento):
+        for nombre, punto in self._puntos.items():
+            m = self._medidores.get(nombre)
+            estado = microfono.clasificar(m.nivel) if m else "apagado"
+            if self._estado_puntos.get(nombre) != estado:
+                self._estado_puntos[nombre] = estado
+                punto.SetBitmap(_bitmap_punto(estado))
+
+    def mic_elegido(self):
+        for nombre, radio in self.mics.items():
+            if radio.GetValue():
+                return nombre
+        return ""
+
+    def _decir(self, texto):
+        if self.voz is not None:
+            self.voz.decir(texto, recordar=False)
+
+    def _mic_cambiado(self, evento):
+        if self.aviso_hablado.GetValue():
+            if self._prueba is not None:
+                self._prueba.Stop()
+            # Espera un poco: si la persona sigue moviéndose con las flechas, no prueba cada uno.
+            self._prueba = wx.CallLater(900, self._prueba_hablada)
+
+    def _prueba_hablada(self):
+        """Habla unos segundos y el asistente dice si te escucha bien."""
+        nombre = self.mic_elegido()
+        medidor = self._medidores.get(nombre)
+        if medidor is None:
+            medidor = microfono.Medidor(nombre)
+            if not medidor.abrir():
+                self._decir(microfono.TEXTO_NADA)
+                return
+            self._medidores[nombre] = medidor
+        self._decir("Habla unos segundos para probar este micrófono.")
+
+        def empezar():
+            medidor.reiniciar_maximo()
+            if self.tono.GetValue():
+                self._tono = microfono.Tono(medidor)
+                self._tono.abrir()
+            wx.CallLater(3000, terminar)
+
+        def terminar():
+            if self._tono is not None:
+                self._tono.cerrar()
+                self._tono = None
+            self._decir(microfono.FRASES[microfono.clasificar(medidor.maximo)])
+
+        wx.CallLater(1800, empezar)
+
+    def _escucharse(self, evento):
+        nombre = self.mic_elegido()
+        self._decir("Durante cinco segundos vas a escucharte por los audífonos. Usa audífonos "
+                    "para que no se acople.")
+
+        def listo(error):
+            wx.CallAfter(self._decir, error or "Fin de la prueba.")
+
+        wx.CallLater(3500, lambda: microfono.en_hilo(microfono.escucharse, nombre, 5.0, al_terminar=listo))
 
     # -------------------------------------------------------- botones
 
@@ -359,11 +525,39 @@ class VentanaConfiguracion(wx.Dialog):
                 self._nombres = nombres
 
     def _editar_carpetas(self, evento):
+        from .ventanas_extra import pedir_permiso_carpeta
+        from .teclado import VK_TECLAS
+
+        tecla = self.config.get("teclado", "tecla")
+
+        def agregar(padre):
+            ruta = _pedir_carpeta(padre)
+            if ruta and pedir_permiso_carpeta(padre, f"Vas a permitir la carpeta {ruta}.",
+                                              cfg.TECLAS[tecla], VK_TECLAS[tecla]):
+                return ruta
+            return None
+
         with EditorLista(self, "Carpetas permitidas extra",
-                         "&Carpetas donde el asistente puede actuar sin preguntar (además de las personales):",
-                         self._carpetas, _pedir_carpeta) as d:
+                         "&Carpetas donde el asistente puede actuar sin preguntar (además de las personales). "
+                         "Para agregar una se pide la contraseña del equipo:",
+                         self._carpetas, agregar) as d:
             if d.ShowModal() == wx.ID_OK:
                 self._carpetas = d.elementos()
+
+    def _perfil(self, evento):
+        from .ventanas_extra import Perfil
+
+        with Perfil(self, self.config) as d:
+            if d.ShowModal() == wx.ID_OK:
+                self._perfil_tipo = "personal" if d.personal.GetValue() else "compartido"
+                self._perfil_nombre = d.nombre.GetValue().strip() if d.personal.GetValue() else ""
+
+    def _donaciones(self, evento):
+        from .donaciones import Donaciones
+        from .ventanas_extra import OpcionesDonacion
+
+        with OpcionesDonacion(self, self.donaciones or Donaciones(self.config)) as d:
+            d.ShowModal()
 
     # -------------------------------------------------------- guardar
 
@@ -371,7 +565,13 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("general", "iniciar_al_encender", self.iniciar.GetValue())
         config.set("teclado", "tecla", _valor(self.tecla))
         config.set("teclado", "doble_toque", _valor(self.doble))
-        config.set("microfono", "nombre", _valor(self.mic))
+        config.set("microfono", "nombre", self.mic_elegido())
+        config.set("microfono", "aviso_hablado", self.aviso_hablado.GetValue())
+        config.set("microfono", "tono", self.tono.GetValue())
+        config.set("general", "colores", _valor(self.colores))
+        if self._perfil_tipo:
+            config.set("perfil", "tipo_equipo", self._perfil_tipo)
+        config.set("perfil", "nombre", self._perfil_nombre if self._perfil_tipo == "personal" else "")
         config.set("voz", "motor", _valor(self.motor))
         config.set("voz", "voz_propia", self._voz_propia)
         config.set("voz", "velocidad", self._velocidad)

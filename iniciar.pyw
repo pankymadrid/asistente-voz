@@ -10,4 +10,4 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from asistente.principal import main  # noqa: E402
 
-main([])
+main(sys.argv[1:])

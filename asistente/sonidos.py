@@ -197,7 +197,17 @@ class Sonidos:
             self._tocar_archivo(self.archivo_chasquidos(cantidad))
 
     def _tocar_archivo(self, ruta):
-        if ruta is None or sys.platform != "win32":
+        if ruta is None:
+            return
+        if sys.platform != "win32":
+            # Linux (sin probar todavía): PulseAudio/PipeWire o ALSA.
+            import shutil
+            import subprocess
+
+            programa = shutil.which("paplay") or shutil.which("aplay")
+            if programa:
+                subprocess.Popen([programa, str(ruta)], stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
             return
         import winsound
 

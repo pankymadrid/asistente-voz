@@ -13,8 +13,10 @@ import wx.adv
 
 from . import NOMBRE, VERSION, inicio_automatico
 from .configuracion import DOBLE_TOQUE
-from .teclado import VK_TECLAS, Detector, GanchoTeclado
+from .donaciones import Donaciones
+from .teclado import VK_TECLAS, Detector, crear_gancho
 from .ventana_config import VentanaConfiguracion
+from .ventanas_extra import Perfil, VentanaDonacion
 
 log = logging.getLogger(__name__)
 
@@ -93,22 +95,66 @@ class AppAsistente(wx.App):
         n.al_abrir_configuracion = lambda: wx.CallAfter(self.abrir_configuracion)
         n.detector = Detector(VK_TECLAS[n.config.get("teclado", "tecla")],
                               DOBLE_TOQUE[n.config.get("teclado", "doble_toque")])
-        self.gancho = GanchoTeclado(n.detector, lambda a: n.enviar("tecla", a))
+        self.gancho = crear_gancho(n.detector, lambda a: n.enviar("tecla", a))
         if not self.gancho.iniciar():
             n.enviar("decir", "Atención: no pude activar la tecla para hablar.")
+        self.donaciones = Donaciones(n.config)
+        primera_vez = not n.config.get("perfil", "tipo_equipo")
         n.iniciar()
+        wx.CallAfter(self.al_iniciar, primera_vez)
         return True
+
+    # ------------------------------------------------------ al iniciar
+
+    def _modal(self, dialogo):
+        wx.CallAfter(traer_al_frente, dialogo)
+        try:
+            return dialogo.ShowModal()
+        finally:
+            dialogo.Destroy()
+
+    def al_iniciar(self, primera_vez):
+        """Primer inicio (personal o compartido) y, si toca, la ventana de donaciones."""
+        n = self.nucleo
+        try:
+            info = self.donaciones.revisar_codigo_instalador()
+            if info:
+                n.enviar("decir", "Gracias por tu apoyo. Tu código de agradecimiento quedó guardado.")
+            if primera_vez:
+                self.primer_inicio()
+                return  # el primer día no se piden donaciones
+            que = self.donaciones.que_mostrar()
+            if que:
+                self.donaciones.mostrado(que)
+                self._modal(VentanaDonacion(self.marco, self.donaciones, que))
+        except Exception:
+            log.exception("Error en la bienvenida")
+
+    def primer_inicio(self):
+        n = self.nucleo
+        n.enviar("decir", "Bienvenida al asistente de voz.")
+        dialogo = Perfil(self.marco, n.config, primera_vez=True)
+        wx.CallAfter(traer_al_frente, dialogo)
+        try:
+            if dialogo.ShowModal() == wx.ID_OK:
+                dialogo.guardar_en(n.config)
+                n.config.guardar()
+                n.enviar("decir", n.saludo("Listo, ya puedes usarme."))
+        finally:
+            dialogo.Destroy()
+        self.donaciones.que_mostrar()  # anota la fecha de instalación
 
     def abrir_configuracion(self):
         if self._ventana is not None:
             traer_al_frente(self._ventana)
             return
         n = self.nucleo
-        self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos)
+        self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones)
         try:
             # Cuando la ventana ya esté visible, ponerla adelante y el foco en la primera opción.
             wx.CallAfter(traer_al_frente, self._ventana)
             wx.CallAfter(self._ventana.iniciar.SetFocus)
+            wx.CallAfter(self._ventana.empezar_medidores)
             if self._ventana.ShowModal() == wx.ID_OK:
                 self._ventana.guardar_en(n.config)
                 n.config.guardar()

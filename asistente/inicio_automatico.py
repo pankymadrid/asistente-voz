@@ -20,6 +20,8 @@ ARCHIVO_LINUX = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 
 def comando():
     """Línea que arranca el asistente sin consola."""
+    if getattr(sys, "frozen", False):  # instalado con el instalador: AsistenteVoz.exe
+        return f'"{sys.executable}"'
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     ejecutable = pythonw if pythonw.exists() else Path(sys.executable)
     return f'"{ejecutable}" "{PROYECTO / "iniciar.pyw"}"'
@@ -46,9 +48,12 @@ def activar():
             winreg.SetValueEx(k, NOMBRE_VALOR, 0, winreg.REG_SZ, comando())
     else:
         ARCHIVO_LINUX.parent.mkdir(parents=True, exist_ok=True)
+        # Instalado con el paquete .deb: existe /usr/bin/asistente-voz.
+        exec_ = ("/usr/bin/asistente-voz" if Path("/usr/bin/asistente-voz").exists()
+                 else f"{sys.executable} {PROYECTO / 'iniciar.pyw'}")
         ARCHIVO_LINUX.write_text(
             "[Desktop Entry]\nType=Application\nName=Asistente de voz\n"
-            f"Exec={sys.executable} {PROYECTO / 'iniciar.pyw'}\nNoDisplay=true\n",
+            f"Exec={exec_}\nNoDisplay=true\n",
             encoding="utf-8")
 
 

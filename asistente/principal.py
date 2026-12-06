@@ -81,7 +81,15 @@ def main(argv=None):
     p.add_argument("--texto", action="store_true", help="escribir órdenes en vez de hablar")
     p.add_argument("--mostrar", action="store_true", help="mostrar en pantalla lo que dice")
     p.add_argument("--simular", action="store_true", help="no abrir ni escribir nada de verdad")
+    p.add_argument("--verificar-codigo", metavar="CODIGO",
+                   help="revisa un código de agradecimiento (lo usa el instalador): "
+                        "termina con 0 si es válido y 2 si no")
     args = p.parse_args(argv)
+
+    if args.verificar_codigo is not None:
+        from .donaciones import leer_codigo
+
+        sys.exit(0 if leer_codigo(args.verificar_codigo) else 2)
 
     preparar_registro()
     log.info("---- inicio %s %s ----", NOMBRE, VERSION)
