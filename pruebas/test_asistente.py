@@ -71,6 +71,10 @@ def nuevo_nucleo(ajustes=None):
         config.set(seccion, clave, valor)
     entendedor = Entendedor(nombres_usuario=config.nombres)
     n = Nucleo(config, VozFalsa(), SonidosFalsos(), OidoFalso(), entendedor, simular=True)
+    # La contraseña del equipo: en las pruebas no se abre la ventana real.
+    n.permisos_pedidos = []
+    n.respuesta_permiso = "ok"
+    n.verificar_identidad = lambda motivo: (n.permisos_pedidos.append(motivo), n.respuesta_permiso)[1]
     n.configuracion_abierta = False
     n.al_abrir_configuracion = lambda: setattr(n, "configuracion_abierta", True)
     return n
@@ -215,6 +219,9 @@ class PruebaNucleo(unittest.TestCase):
                                 ("descargas", "Downloads"), ("música", "Music")):
             n.procesar_texto(f"abre {nombre}")
             self.assertEqual(n.acciones.anotado[-1], ("abrir", carpeta_windows(interna)), nombre)
+        # La contraseña se pidió una sola vez, para la primera carpeta personal.
+        self.assertEqual(len(n.permisos_pedidos), 1)
+        self.assertTrue(n.config.get("carpetas", "personales_autorizadas"))
 
     def test_abrir_mal_reconocido(self):
         n = nuevo_nucleo()
@@ -270,8 +277,10 @@ class PruebaNucleo(unittest.TestCase):
         n.confirmar()
         self.assertEqual(n.acciones.anotado[-1], ("abrir", otra))
         self.assertIn(otra, n.config.get("carpetas", "extra"))
+        self.assertEqual(len(n.permisos_pedidos), 1)  # pidió la contraseña antes de agregarla
         n.procesar_texto("abre mi proyecto")  # ahora ya no pregunta
         self.assertEqual(len(n.acciones.anotado), 2)
+        self.assertEqual(len(n.permisos_pedidos), 1)
 
     def test_volumen(self):
         n = nuevo_nucleo()
@@ -455,10 +464,11 @@ class PruebaVentana(unittest.TestCase):
         app = wx.App()
         c = Configuracion(Path(DATOS) / "config-ventana.ini")
         v = VentanaConfiguracion(None, c)
-        etiquetas = [h.GetLabel() for h in v.GetChildren()[0].GetChildren()]
+        etiquetas = [h.GetLabel() for h in v.panel.GetChildren()]
         textos = " / ".join(etiquetas)
         orden = ["Iniciar", "Tecla para hablar", "Micrófono", "Voz:", "Sonidos de aviso",
-                 "Conectar una IA", "Editar órdenes", "Forma de confirmar"]
+                 "Conectar una IA", "Editar órdenes", "Forma de confirmar", "Colores",
+                 "Quién usa este computador", "Donaciones y registro"]
         posiciones = [textos.replace("&", "").find(t) for t in orden]
         self.assertTrue(all(p >= 0 for p in posiciones), posiciones)
         self.assertEqual(posiciones, sorted(posiciones))
