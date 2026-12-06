@@ -61,3 +61,11 @@ Simple, en una sola ventana, hecha con wxPython (accesible con NVDA y Orca; no u
 ## Pendiente de la investigación
 - Usar los mismos comandos de NVDA y Orca donde sea posible (ver informe-referencias.md).
 - Licencia del proyecto y créditos (ver LICENCIAS.md).
+
+## Pendiente para la próxima versión
+- Colores de la ventana de configuración: poder elegir entre la paleta normal, una versión oscura con letras blancas y una versión de alto contraste. Por defecto, seguir la configuración de colores de Windows.
+- Elegir micrófono con confirmación:
+  - Visual: un punto al lado de cada micrófono que se ilumina o cambia de color cuando capta sonido.
+  - Auditiva por defecto: al elegir un micrófono, hablar unos segundos y el asistente dice "Te escucho bien", "Te escucho muy bajo" o "No llega sonido de este micrófono".
+  - Botón "Probar": escucharse a uno mismo por los audífonos durante unos segundos.
+  - Opción avanzada: un tono suave que sube y baja con el volumen de la voz, como los pitidos de progreso de NVDA.
