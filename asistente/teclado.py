@@ -1,0 +1,193 @@
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+"""Teclado: la tecla del asistente (Control derecho por defecto).
+
+- Un toque: calla al asistente.
+- Doble toque, manteniendo apretado el segundo: escucha mientras está apretada.
+- Tecla + Enter: confirma (solo cuando el asistente está preguntando algo).
+- Tecla + Escape: cancela (solo cuando el asistente está preguntando algo).
+- Tecla + Shift + Q: cierra el asistente.
+
+La tecla nunca se bloquea: NVDA sigue recibiendo Control y se calla, así el
+micrófono no escucha a NVDA. Solo se bloquean Enter, Escape y Q cuando forman
+parte de un atajo del asistente.
+
+En Windows se usa un gancho de teclado de bajo nivel (WH_KEYBOARD_LL), como NVDA.
+"""
+
+import ctypes
+import logging
+import sys
+import threading
+
+log = logging.getLogger(__name__)
+
+VK_TECLAS = {"control_derecho": 0xA3, "control_izquierdo": 0xA2}
+VK_RETURN = 0x0D
+VK_ESCAPE = 0x1B
+VK_Q = 0x51
+VK_SHIFTS = (0xA0, 0xA1, 0x10)
+MAX_TOQUE_MS = 350  # un toque más largo que esto no cuenta como toque
+
+
+class Detector:
+    """Lógica de la tecla, sin nada de Windows (así se puede probar).
+
+    evento() recibe cada tecla y devuelve (lista de acciones, bloquear_tecla).
+    Acciones posibles: callar, empezar, terminar, abortar, confirmar, cancelar, cerrar.
+    """
+
+    def __init__(self, vk_tecla=VK_TECLAS["control_derecho"], doble_ms=450):
+        self.vk = vk_tecla
+        self.doble_ms = doble_ms
+        self.esperando_confirmacion = False
+        self._abajo = False
+        self._t_abajo = 0
+        self._otra = False
+        self._ultimo_toque = None
+        self._escuchando = False
+        self._shift = set()
+        self._bloqueadas = set()
+
+    def evento(self, vk, abajo, t):
+        if vk in VK_SHIFTS:
+            if abajo:
+                self._shift.add(vk)
+                if self._abajo:
+                    self._otra = True
+            else:
+                self._shift.discard(vk)
+            return [], False
+
+        if vk == self.vk:
+            return self._evento_tecla(abajo, t), False
+
+        # Cualquier otra tecla.
+        if not abajo:
+            if vk in self._bloqueadas:
+                self._bloqueadas.discard(vk)
+                return [], True
+            return [], False
+        if vk in self._bloqueadas:  # repetición automática de una tecla ya bloqueada
+            return [], True
+        self._ultimo_toque = None
+        if not self._abajo:
+            return [], False
+        self._otra = True
+        acciones = []
+        if vk == VK_Q and self._shift:
+            acciones.append("cerrar")
+        elif self._escuchando:
+            self._escuchando = False
+            return ["abortar"], False
+        elif vk == VK_RETURN and self.esperando_confirmacion:
+            acciones.append("confirmar")
+        elif vk == VK_ESCAPE and self.esperando_confirmacion:
+            acciones.append("cancelar")
+        if acciones:
+            self._bloqueadas.add(vk)
+            return acciones, True
+        return [], False
+
+    def _evento_tecla(self, abajo, t):
+        if abajo:
+            if self._abajo:  # repetición automática mientras se mantiene
+                return []
+            self._abajo = True
+            self._otra = False
+            self._t_abajo = t
+            if self._ultimo_toque is not None and 0 <= t - self._ultimo_toque <= self.doble_ms:
+                self._ultimo_toque = None
+                self._escuchando = True
+                return ["empezar"]
+            return []
+        if not self._abajo:
+            return []
+        self._abajo = False
+        if self._escuchando:
+            self._escuchando = False
+            return ["terminar"]
+        if not self._otra and 0 <= t - self._t_abajo <= MAX_TOQUE_MS:
+            self._ultimo_toque = t
+            return ["callar"]
+        self._ultimo_toque = None
+        return []
+
+
+class GanchoTeclado(threading.Thread):
+    """Escucha el teclado de todo Windows en un hilo propio."""
+
+    def __init__(self, detector, al_accion):
+        super().__init__(daemon=True, name="teclado")
+        self.detector = detector
+        self.al_accion = al_accion
+        self._id_hilo = None
+        self._listo = threading.Event()
+        self.error = None
+
+    def run(self):
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        LRESULT = ctypes.c_ssize_t
+        HOOKPROC = ctypes.WINFUNCTYPE(LRESULT, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
+
+        class KBDLLHOOKSTRUCT(ctypes.Structure):
+            _fields_ = [("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
+                        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+                        ("dwExtraInfo", ctypes.c_size_t)]
+
+        user32.SetWindowsHookExW.argtypes = [ctypes.c_int, HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD]
+        user32.SetWindowsHookExW.restype = ctypes.c_void_p
+        user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM]
+        user32.CallNextHookEx.restype = LRESULT
+        user32.UnhookWindowsHookEx.argtypes = [ctypes.c_void_p]
+        user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
+        kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        kernel32.GetModuleHandleW.restype = wintypes.HMODULE
+
+        WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
+        LLKHF_INJECTED = 0x10
+
+        def procesar(codigo, wparam, lparam):
+            if codigo == 0 and wparam in (WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP):
+                k = ctypes.cast(lparam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
+                if not k.flags & LLKHF_INJECTED:  # ignora las teclas que envía el propio asistente
+                    try:
+                        acciones, bloquear = self.detector.evento(
+                            k.vkCode, wparam in (WM_KEYDOWN, WM_SYSKEYDOWN), k.time)
+                        for a in acciones:
+                            self.al_accion(a)
+                        if bloquear:
+                            return 1
+                    except Exception:
+                        log.exception("Error en el gancho de teclado")
+            return user32.CallNextHookEx(None, codigo, wparam, lparam)
+
+        self._procesar = HOOKPROC(procesar)  # guardar referencia: si se pierde, Windows se cae
+        self._id_hilo = kernel32.GetCurrentThreadId()
+        gancho = user32.SetWindowsHookExW(13, self._procesar, kernel32.GetModuleHandleW(None), 0)
+        if not gancho:
+            self.error = ctypes.get_last_error()
+            log.error("No se pudo instalar el gancho de teclado: %s", self.error)
+            self._listo.set()
+            return
+        self._listo.set()
+        mensaje = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(mensaje), None, 0, 0) > 0:
+            pass
+        user32.UnhookWindowsHookEx(gancho)
+
+    def iniciar(self):
+        if sys.platform != "win32":
+            log.warning("El teclado global solo funciona en Windows en esta versión")
+            return False
+        self.start()
+        self._listo.wait(5)
+        return self.error is None
+
+    def detener(self):
+        if self._id_hilo:
+            ctypes.windll.user32.PostThreadMessageW(self._id_hilo, 0x0012, 0, 0)  # WM_QUIT

@@ -1,0 +1,367 @@
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+"""Actuar: ejecuta cada orden y devuelve qué decir.
+
+Cada acción recibe la intención y si ya fue confirmada, y devuelve un Resultado.
+Con simular=True no se abre ni se escribe nada: solo se anota (para pruebas).
+"""
+
+import ctypes
+import datetime
+import difflib
+import logging
+import os
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from .configuracion import TECLAS
+from .entender import normalizar
+
+log = logging.getLogger(__name__)
+
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+         "septiembre", "octubre", "noviembre", "diciembre"]
+
+# Carpetas personales de Windows (identificadores oficiales, "Known Folders").
+CARPETAS_WINDOWS = {
+    "Documents": "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}",
+    "Desktop": "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+    "Downloads": "{374DE290-123F-4565-9164-39C4925E467B}",
+    "Music": "{4BD8D571-6D19-48D3-BE97-422220080E43}",
+    "Pictures": "{33E28130-4E1E-4676-835A-98395C3BC3BB}",
+    "Videos": "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}",
+}
+
+PASOS_VOLUMEN = 5  # cada paso de Windows es 2 %, así que sube o baja 10 %
+UMBRAL_ABRIR = 0.8
+UMBRAL_SUGERIR = 0.6
+
+
+@dataclass
+class Resultado:
+    respuesta: str = None       # lo que se dice siempre (la hora, el título...)
+    confirmacion: str = None    # frase corta de "hecho" (según la forma de confirmar)
+    importante: bool = False
+    preguntar: str = None       # si hay que preguntar antes de hacerlo
+    al_confirmar: object = None # qué hacer si la persona confirma
+    sugerencia: str = None      # "¿quisiste decir...?"
+    error: str = None
+    salir: bool = False
+
+
+def carpeta_windows(nombre_interno):
+    """Ruta real de una carpeta personal (sirve aunque esté en OneDrive)."""
+    guid_texto = CARPETAS_WINDOWS.get(nombre_interno)
+    if sys.platform != "win32" or not guid_texto:
+        return str(Path.home() / nombre_interno)
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                    ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+    guid = GUID()
+    ctypes.oledll.ole32.CLSIDFromString(guid_texto, ctypes.byref(guid))
+    ruta = ctypes.c_wchar_p()
+    ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(ruta))
+    try:
+        return ruta.value
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(ruta)
+
+
+def _programas_menu_inicio():
+    """{nombre normalizado: (ruta del acceso directo, nombre)} del menú Inicio."""
+    carpetas = [Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")),
+                Path(os.environ.get("APPDATA", ""))]
+    programas = {}
+    for base in carpetas:
+        raiz = base / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+        if not raiz.exists():
+            continue
+        for acceso in raiz.rglob("*.lnk"):
+            nombre = acceso.stem
+            n = normalizar(nombre)
+            if not n or "desinstalar" in n or "uninstall" in n:
+                continue
+            programas.setdefault(n, (str(acceso), nombre))
+    return programas
+
+
+def _puntaje(buscado, candidato):
+    """Qué tanto se parece un nombre a otro (0 a 1)."""
+    if buscado == candidato:
+        return 1.0
+    sin_espacios_b, sin_espacios_c = buscado.replace(" ", ""), candidato.replace(" ", "")
+    if sin_espacios_b == sin_espacios_c:
+        return 0.98
+    palabras_c = candidato.split()
+    if all(p in palabras_c for p in buscado.split()):
+        return 0.9
+    return difflib.SequenceMatcher(None, sin_espacios_b, sin_espacios_c).ratio()
+
+
+def _ruta_dentro_de(ruta, carpeta):
+    try:
+        Path(ruta).resolve().relative_to(Path(carpeta).resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def esperar_teclas_sueltas(maximo=3.0):
+    """Espera a que se suelten Control, Shift, Alt y Enter antes de escribir."""
+    if sys.platform != "win32":
+        return
+    user32 = ctypes.windll.user32
+    fin = time.time() + maximo
+    while time.time() < fin:
+        if not any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (0x10, 0x11, 0x12, 0x0D, 0x1B)):
+            return
+        time.sleep(0.03)
+
+
+def escribir_texto(texto):
+    """Escribe el texto en la ventana activa, como si se tecleara (Unicode)."""
+    from ctypes import wintypes
+
+    class KEYBDINPUT(ctypes.Structure):
+        _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+    class MOUSEINPUT(ctypes.Structure):
+        _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD),
+                    ("dwExtraInfo", ctypes.c_size_t)]
+
+    class _UNION(ctypes.Union):
+        _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT)]
+
+    class INPUT(ctypes.Structure):
+        _fields_ = [("type", wintypes.DWORD), ("u", _UNION)]
+
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 0x2, 0x4
+    entradas = []
+    datos = texto.encode("utf-16-le")
+    for i in range(0, len(datos), 2):
+        unidad = int.from_bytes(datos[i:i + 2], "little")
+        for banderas in (KEYEVENTF_UNICODE, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP):
+            e = INPUT(type=1)
+            e.u.ki = KEYBDINPUT(0, unidad, banderas, 0, 0)
+            entradas.append(e)
+    arreglo = (INPUT * len(entradas))(*entradas)
+    ctypes.windll.user32.SendInput(len(entradas), arreglo, ctypes.sizeof(INPUT))
+
+
+class Acciones:
+    def __init__(self, nucleo, simular=False):
+        self.nucleo = nucleo
+        self.simular = simular
+        self.anotado = []          # lo que se habría hecho en modo simulación
+        self._programas = None
+        self._programas_hora = 0
+
+    @property
+    def config(self):
+        return self.nucleo.config
+
+    def ejecutar(self, intencion, confirmado=False):
+        funcion = getattr(self, "accion_" + intencion.orden.accion, None)
+        if funcion is None:
+            return Resultado(error=f"La orden {intencion.orden.clave} no tiene acción conocida.")
+        return funcion(intencion, confirmado)
+
+    def _hacer(self, tipo, dato, funcion):
+        """Hace algo de verdad, o lo anota si es simulación."""
+        log.info("HACE: %s %s", tipo, dato)
+        if self.simular:
+            self.anotado.append((tipo, dato))
+        else:
+            funcion()
+
+    # ---------------------------------------------------------- nivel 1
+
+    def accion_hora(self, intencion, confirmado):
+        ahora = datetime.datetime.now()
+        h, m = ahora.hour, ahora.minute
+        inicio = "Es la 1" if h == 1 else f"Son las {h}"
+        resto = " en punto." if m == 0 else f" con {m} minuto{'s' if m != 1 else ''}."
+        return Resultado(respuesta=inicio + resto)
+
+    def accion_dia(self, intencion, confirmado):
+        hoy = datetime.date.today()
+        return Resultado(respuesta=f"Hoy es {DIAS[hoy.weekday()]} {hoy.day} de "
+                                   f"{MESES[hoy.month - 1]} de {hoy.year}.")
+
+    def accion_portapapeles(self, intencion, confirmado):
+        import win32clipboard
+
+        texto = None
+        for _ in range(5):
+            try:
+                win32clipboard.OpenClipboard()
+                break
+            except Exception:
+                time.sleep(0.05)
+        else:
+            return Resultado(error="No pude leer el portapapeles.")
+        try:
+            if win32clipboard.IsClipboardFormatAvailable(win32clipboard.CF_UNICODETEXT):
+                texto = win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT)
+        finally:
+            win32clipboard.CloseClipboard()
+        if not texto or not texto.strip():
+            return Resultado(respuesta="El portapapeles no tiene texto.")
+        return Resultado(respuesta=texto)
+
+    def accion_titulo(self, intencion, confirmado):
+        import win32gui
+
+        titulo = win32gui.GetWindowText(win32gui.GetForegroundWindow()).strip()
+        return Resultado(respuesta=titulo or "La ventana activa no tiene título.")
+
+    def accion_bateria(self, intencion, confirmado):
+        from ctypes import wintypes
+
+        class ESTADO(ctypes.Structure):
+            _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                        ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                        ("BatteryLifeTime", wintypes.DWORD), ("BatteryFullLifeTime", wintypes.DWORD)]
+
+        e = ESTADO()
+        if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(e)):
+            return Resultado(error="No pude leer el estado de la batería.")
+        if e.BatteryFlag == 128:
+            return Resultado(respuesta="Este equipo no tiene batería.")
+        partes = []
+        if e.BatteryLifePercent != 255:
+            partes.append(f"Batería al {e.BatteryLifePercent} por ciento")
+        else:
+            partes.append("No sé el porcentaje de la batería")
+        if e.BatteryFlag & 8:
+            partes.append("cargando")
+        elif e.ACLineStatus == 1:
+            partes.append("conectada a la corriente")
+        else:
+            partes.append("usando la batería")
+            if e.BatteryLifeTime != 0xFFFFFFFF:
+                horas, minutos = divmod(e.BatteryLifeTime // 60, 60)
+                partes.append(f"quedan unas {horas} horas y {minutos} minutos" if horas
+                              else f"quedan unos {minutos} minutos")
+        return Resultado(respuesta=", ".join(partes) + ".")
+
+    def accion_repite(self, intencion, confirmado):
+        return Resultado(respuesta=self.nucleo.voz.ultimo or "Todavía no he dicho nada.")
+
+    def accion_ayuda(self, intencion, confirmado):
+        tecla = TECLAS[self.config.get("teclado", "tecla")]
+        ordenes = ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes if o.nivel < 4)
+        return Resultado(respuesta=(
+            f"Para hablarme, toca dos veces {tecla} y mantenlo apretado mientras hablas. "
+            f"Un toque me calla. Puedes decir: {ordenes}."))
+
+    # ---------------------------------------------------------- nivel 2
+
+    def _volumen(self, tecla_vk, nombre):
+        def hacer():
+            for _ in range(PASOS_VOLUMEN):
+                ctypes.windll.user32.keybd_event(tecla_vk, 0, 0, 0)
+                ctypes.windll.user32.keybd_event(tecla_vk, 0, 2, 0)
+        self._hacer("volumen", nombre, hacer)
+
+    def accion_subir_volumen(self, intencion, confirmado):
+        self._volumen(0xAF, "subir")
+        return Resultado(confirmacion="Volumen arriba.")
+
+    def accion_bajar_volumen(self, intencion, confirmado):
+        self._volumen(0xAE, "bajar")
+        return Resultado(confirmacion="Volumen abajo.")
+
+    def accion_configuracion(self, intencion, confirmado):
+        self._hacer("configuracion", "", self.nucleo.al_abrir_configuracion)
+        return Resultado(confirmacion="Abriendo la configuración.")
+
+    def accion_salir(self, intencion, confirmado):
+        return Resultado(respuesta="Hasta luego.", salir=True)
+
+    def carpetas_permitidas(self):
+        personales = [carpeta_windows(n) for n in CARPETAS_WINDOWS]
+        return personales + self.config.get("carpetas", "extra")
+
+    def programas(self):
+        if self._programas is None or time.time() - self._programas_hora > 300:
+            self._programas = _programas_menu_inicio() if sys.platform == "win32" else {}
+            self._programas_hora = time.time()
+        return self._programas
+
+    def buscar(self, nombre):
+        """Busca un nombre en nombres propios, carpetas y menú Inicio.
+
+        Devuelve (destino, nombre bonito, tipo, puntaje) o None.
+        """
+        buscado = normalizar(nombre)
+        candidatos = []
+        for alias_n, (destino, alias) in self.nucleo.entendedor.todos_los_nombres().items():
+            candidatos.append((alias_n, destino, alias, "nombre"))
+        for alias_n, (interno, alias) in self.nucleo.entendedor.carpetas.items():
+            candidatos.append((alias_n, interno, alias, "carpeta_personal"))
+        for prog_n, (ruta, prog) in self.programas().items():
+            candidatos.append((prog_n, ruta, prog, "programa"))
+        mejor = None
+        for cand_n, destino, bonito, tipo in candidatos:
+            p = _puntaje(buscado, cand_n)
+            if mejor is None or p > mejor[3]:
+                mejor = (destino, bonito, tipo, p)
+        return mejor
+
+    def accion_abrir(self, intencion, confirmado):
+        nombre = intencion.parametro
+        encontrado = self.buscar(nombre)
+        if encontrado is None or encontrado[3] < UMBRAL_SUGERIR:
+            return Resultado(error=f"No encontré {nombre}.")
+        destino, bonito, tipo, puntaje = encontrado
+        if puntaje < UMBRAL_ABRIR:
+            return Resultado(sugerencia=f"abre {bonito}")
+
+        if destino == "@configuracion":
+            return self.accion_configuracion(intencion, confirmado)
+        if tipo == "carpeta_personal":
+            destino = carpeta_windows(destino)
+
+        es_carpeta = os.path.isdir(destino)
+        if os.path.isabs(destino) and not os.path.exists(destino):
+            return Resultado(error=f"No encontré {bonito} en este equipo.")
+
+        if es_carpeta and not any(_ruta_dentro_de(destino, c) for c in self.carpetas_permitidas()):
+            if not confirmado:
+                return Resultado(
+                    preguntar=f"La carpeta {bonito} no está en tus carpetas permitidas. "
+                              f"¿La abro y la agrego a las permitidas?",
+                    importante=True)
+            extra = self.config.get("carpetas", "extra")
+            extra.append(destino)
+            self.config.set("carpetas", "extra", extra)
+            if not self.simular:
+                self.config.guardar()
+
+        self._hacer("abrir", destino, lambda: os.startfile(destino))
+        return Resultado(confirmacion=f"Abriendo {bonito}.")
+
+    # ---------------------------------------------------------- nivel 3
+
+    def pregunta_escribir(self, intencion):
+        return f"Voy a escribir: {intencion.parametro}."
+
+    def accion_escribir(self, intencion, confirmado):
+        texto = intencion.parametro
+
+        def hacer():
+            esperar_teclas_sueltas()
+            escribir_texto(texto)
+
+        self._hacer("escribir", texto, hacer)
+        return Resultado(confirmacion="Escrito.", importante=True)
