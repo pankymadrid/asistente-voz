@@ -1,102 +1,208 @@
 # Asistente de voz accesible
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
-"""Sonidos de aviso: muy cortos, generados por el propio asistente.
+"""Sonidos de aviso: muy cortos, para no interrumpir la detección de voz.
 
-Los sonidos se crean con matemática (ondas), así son libres y del proyecto.
-Se guardan como archivos .wav y se tocan sin esperar, para no interrumpir
-la detección de voz.
+Banco por defecto: chasquidos de dedos.
+  - Un chasquido: empieza a escuchar / orden simple hecha.
+  - Dos chasquidos: orden importante hecha / pide confirmación.
+  - Tres chasquidos: error, no entendió o canceló.
+Cuántos chasquidos suena cada aviso se puede cambiar en la configuración.
+
+Los chasquidos están en la carpeta sonidos/chasquidos del proyecto
+(chasquido-1.wav, chasquido-2.wav y chasquido-3.wav). Los actuales son
+provisorios, generados con Python por generar_chasquidos(); se pueden
+reemplazar por grabaciones con el mismo nombre.
+
+Los bancos "suaves" y "claros" son pitidos generados con matemática.
 """
 
 import logging
 import math
+import random
 import struct
 import sys
 import wave
 
-from .configuracion import carpeta_datos
+from .configuracion import PROYECTO, carpeta_datos
 
 log = logging.getLogger(__name__)
 
 FRECUENCIA_MUESTREO = 22050
-VERSION_SONIDOS = 1  # si cambia, se vuelven a generar
+VERSION_SONIDOS = 2  # si cambia, se vuelven a generar los pitidos
+CARPETA_CHASQUIDOS = PROYECTO / "sonidos" / "chasquidos"
 
-# Cada sonido es una lista de (frecuencia en Hz, duración en milisegundos).
-# Frecuencia 0 = silencio.
+# Los avisos que usa el asistente, en el orden en que se muestran en la configuración.
+AVISOS = {
+    "empezar": "Empieza a escuchar",
+    "terminar": "Termina de escuchar",
+    "ok": "Orden simple hecha",
+    "importante": "Orden importante hecha",
+    "pregunta": "Pide confirmación",
+    "error": "Error o no entendió",
+    "cancelar": "Cancelado",
+}
+
+# Cuántos chasquidos suena cada aviso por defecto: CHASQUIDOS_POR_DEFECTO en
+# configuracion.py. "Termina de escuchar" no suena: enseguida suena el resultado
+# y dos avisos seguidos se confundirían con "dos chasquidos".
+
+# Pitidos: lista de (frecuencia en Hz, duración en milisegundos). Frecuencia 0 = silencio.
 NOTAS = {
     "empezar": [(660, 40), (880, 50)],
     "terminar": [(880, 40), (660, 50)],
     "ok": [(1046, 50)],
+    "importante": [(1046, 45), (0, 25), (1318, 55)],
     "cancelar": [(523, 50), (392, 70)],
     "error": [(330, 60), (0, 30), (330, 60)],
     "pregunta": [(784, 45), (1046, 60)],
 }
 
-BANCOS = {
+BANCOS_PITIDOS = {
     # nombre: (multiplicador de frecuencia, armónicos [(número, intensidad)], volumen)
     "suave": (1.0, [(1, 1.0)], 0.30),
     "claro": (1.5, [(1, 1.0), (3, 0.30), (5, 0.12)], 0.25),
 }
 
 
-def _muestras(notas, multiplicador, armonicos, volumen):
-    datos = bytearray()
+def _a_bytes(muestras):
+    return b"".join(struct.pack("<h", int(max(-1.0, min(1.0, m)) * 32767)) for m in muestras)
+
+
+def _guardar_wav(ruta, muestras):
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(FRECUENCIA_MUESTREO)
+        w.writeframes(_a_bytes(muestras))
+
+
+# ------------------------------------------------------------------ pitidos
+
+def _pitido(notas, multiplicador, armonicos, volumen):
+    muestras = []
     for frecuencia, ms in notas:
         n = int(FRECUENCIA_MUESTREO * ms / 1000)
         borde = max(1, int(FRECUENCIA_MUESTREO * 0.006))  # 6 ms de entrada/salida: sin chasquidos
         for i in range(n):
             if frecuencia == 0:
-                valor = 0.0
-            else:
-                t = i / FRECUENCIA_MUESTREO
-                valor = sum(peso * math.sin(2 * math.pi * frecuencia * multiplicador * k * t)
-                            for k, peso in armonicos)
-                valor /= sum(peso for _, peso in armonicos)
-                envolvente = min(1.0, i / borde, (n - 1 - i) / borde)
-                valor *= envolvente * volumen
-            datos += struct.pack("<h", int(max(-1.0, min(1.0, valor)) * 32767))
-    return bytes(datos)
+                muestras.append(0.0)
+                continue
+            t = i / FRECUENCIA_MUESTREO
+            valor = sum(peso * math.sin(2 * math.pi * frecuencia * multiplicador * k * t)
+                        for k, peso in armonicos)
+            valor /= sum(peso for _, peso in armonicos)
+            envolvente = min(1.0, i / borde, (n - 1 - i) / borde)
+            muestras.append(valor * envolvente * volumen)
+    return muestras
 
 
-def generar(carpeta):
-    """Crea los archivos .wav de todos los bancos."""
-    for banco, (mult, armonicos, volumen) in BANCOS.items():
-        destino = carpeta / banco
-        destino.mkdir(parents=True, exist_ok=True)
+def generar_pitidos(carpeta):
+    """Crea los archivos .wav de los bancos de pitidos."""
+    for banco, (mult, armonicos, volumen) in BANCOS_PITIDOS.items():
         for nombre, notas in NOTAS.items():
-            with wave.open(str(destino / f"{nombre}.wav"), "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(FRECUENCIA_MUESTREO)
-                w.writeframes(_muestras(notas, mult, armonicos, volumen))
+            _guardar_wav(carpeta / banco / f"{nombre}.wav", _pitido(notas, mult, armonicos, volumen))
     (carpeta / "version.txt").write_text(str(VERSION_SONIDOS), encoding="utf-8")
 
 
+# --------------------------------------------------------------- chasquidos
+
+def _resonador(entrada, frecuencia, ancho):
+    """Filtro que deja pasar un rango de frecuencias (da el "color" del chasquido)."""
+    r = math.exp(-math.pi * ancho / FRECUENCIA_MUESTREO)
+    a1 = -2 * r * math.cos(2 * math.pi * frecuencia / FRECUENCIA_MUESTREO)
+    a2 = r * r
+    salida, y1, y2 = [], 0.0, 0.0
+    for x in entrada:
+        y = (1 - r) * x - a1 * y1 - a2 * y2
+        salida.append(y)
+        y1, y2 = y, y1
+    return salida
+
+
+def _un_chasquido(semilla):
+    """Un chasquido de dedos sintético de 35 ms: ruido con caída muy rápida, filtrado."""
+    azar = random.Random(semilla)
+    n = int(FRECUENCIA_MUESTREO * 0.035)
+    ruido = [azar.uniform(-1, 1) * math.exp(-i / (FRECUENCIA_MUESTREO * 0.005)) for i in range(n)]
+    brillo = _resonador(ruido, 2700, 900)
+    cuerpo = _resonador(ruido, 1300, 500)
+    mezcla = [b + 0.6 * c for b, c in zip(brillo, cuerpo)]
+    # Golpe inicial de 1 ms: el "clic" de la yema contra la palma.
+    for i in range(int(FRECUENCIA_MUESTREO * 0.001)):
+        mezcla[i] += azar.uniform(-1, 1) * 0.15
+    pico = max(abs(m) for m in mezcla) or 1.0
+    return [m / pico * 0.7 for m in mezcla]
+
+
+def chasquidos(cantidad, separacion_ms=75):
+    """Muestras de 1, 2 o 3 chasquidos seguidos."""
+    paso = int(FRECUENCIA_MUESTREO * separacion_ms / 1000)
+    unos = [_un_chasquido(20261206 + k) for k in range(cantidad)]
+    largo = paso * (cantidad - 1) + len(unos[-1])
+    muestras = [0.0] * largo
+    for k, uno in enumerate(unos):
+        for i, m in enumerate(uno):
+            muestras[k * paso + i] += m
+    return muestras
+
+
+def generar_chasquidos(carpeta=CARPETA_CHASQUIDOS):
+    """Crea chasquido-1.wav, chasquido-2.wav y chasquido-3.wav (provisorios)."""
+    for cantidad in (1, 2, 3):
+        _guardar_wav(carpeta / f"chasquido-{cantidad}.wav", chasquidos(cantidad))
+
+
+# -------------------------------------------------------------------- tocar
+
 class Sonidos:
-    def __init__(self, config, carpeta=None):
+    def __init__(self, config, carpeta=None, carpeta_chasquidos=None):
         self.config = config
         self.carpeta = carpeta or carpeta_datos() / "sonidos"
+        self.carpeta_chasquidos = carpeta_chasquidos or CARPETA_CHASQUIDOS
 
     def preparar(self):
+        if not all((self.carpeta_chasquidos / f"chasquido-{n}.wav").exists() for n in (1, 2, 3)):
+            generar_chasquidos(self.carpeta_chasquidos)
         version = self.carpeta / "version.txt"
         try:
             if version.read_text(encoding="utf-8").strip() == str(VERSION_SONIDOS):
                 return
         except OSError:
             pass
-        generar(self.carpeta)
+        generar_pitidos(self.carpeta)
 
-    def archivo(self, nombre, banco=None):
-        return self.carpeta / (banco or self.config.get("sonidos", "banco")) / f"{nombre}.wav"
+    def cantidad_chasquidos(self, aviso):
+        return int(self.config.get("sonidos", f"chasquidos_{aviso}"))
 
-    def tocar(self, nombre, banco=None):
+    def archivo(self, aviso, banco=None):
+        """Archivo que suena para un aviso, o None si no suena nada."""
         banco = banco or self.config.get("sonidos", "banco")
-        if banco == "ninguno" or sys.platform != "win32":
+        if banco == "ninguno":
+            return None
+        if banco == "chasquidos":
+            cantidad = self.cantidad_chasquidos(aviso)
+            return self.archivo_chasquidos(cantidad) if cantidad else None
+        return self.carpeta / banco / f"{aviso}.wav"
+
+    def archivo_chasquidos(self, cantidad):
+        return self.carpeta_chasquidos / f"chasquido-{cantidad}.wav"
+
+    def tocar(self, aviso, banco=None):
+        self._tocar_archivo(self.archivo(aviso, banco))
+
+    def tocar_chasquidos(self, cantidad):
+        if cantidad:
+            self._tocar_archivo(self.archivo_chasquidos(cantidad))
+
+    def _tocar_archivo(self, ruta):
+        if ruta is None or sys.platform != "win32":
             return
         import winsound
 
         try:
-            winsound.PlaySound(str(self.archivo(nombre, banco)),
+            winsound.PlaySound(str(ruta),
                                winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except RuntimeError:
-            log.exception("No se pudo tocar el sonido %s", nombre)
+            log.exception("No se pudo tocar %s", ruta)

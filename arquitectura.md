@@ -7,8 +7,8 @@ Lo que manda sobre el comportamiento es version-0.2.md.
 ## Cómo se usa
 
 - **Para hablar:** doble toque en Control derecho, manteniéndolo apretado en el segundo toque.
-  - Suena un pitido corto y escucha mientras la tecla esté apretada.
-  - Al soltarla suena otro pitido y el asistente entiende la orden.
+  - Suena un chasquido y escucha mientras la tecla esté apretada.
+  - Al soltarla, el asistente entiende la orden y avisa el resultado (ver "Sonidos").
   - Como NVDA se calla al apretar Control, el micrófono no escucha a NVDA.
 - **Un toque** en Control derecho calla al asistente.
 - **Cuando el asistente pregunta algo:**
@@ -36,16 +36,18 @@ proyecto-asistente/
     escuchar.py            micrófono y Vosk
     entender.py            busca la orden en ordenes.ini y sugiere la más parecida
     actuar.py              hace cada orden
-    voz.py                 motores de voz: NVDA y voz propia (SAPI)
-    sonidos.py             sonidos de aviso, generados por el propio programa
+    voz.py                 motores de voz: lector de pantalla (NVDA, Orca) y voz del sistema
+    sonidos.py             sonidos de aviso: chasquidos y pitidos
+    conexion.py            saber si hay internet y revisar Wi-Fi, cable y modo avión
     configuracion.py       config.ini con valores por defecto declarados
     ventana_config.py      ventana de configuración (wxPython)
     inicio_automatico.py   clave Run del usuario (Windows) o autostart (Linux)
+  sonidos/chasquidos/      chasquido-1, -2 y -3.wav (provisorios; se pueden reemplazar por grabaciones)
   pruebas/                 pruebas automáticas
   licencias/               licencias de terceros
 ```
 
-La configuración, el registro y los sonidos se guardan en la carpeta de datos del usuario: `%APPDATA%\AsistenteVoz`.
+La configuración, el registro y los pitidos se guardan en la carpeta de datos del usuario: `%APPDATA%\AsistenteVoz`.
 
 ## Las partes
 
@@ -97,9 +99,21 @@ Si el parecido es bajo, sugiere en vez de abrir.
 - Antes de escribir, espera a que se suelten las teclas, para que Control no se mezcle con el texto.
 
 ### Hablar (voz.py)
-- **Motor NVDA:** usa nvdaControllerClient.dll. Habla con la voz y la configuración de la persona.
-- **Motor voz propia:** usa SAPI de Windows, en su propio hilo. Se puede elegir la voz instalada y la velocidad.
-- **Automático:** usa NVDA si está abierto y, si no, la voz propia.
+
+Por defecto habla por el lector de pantalla y, si no está, por la voz del sistema.
+
+- **Windows:**
+  - Lector: NVDA, con nvdaControllerClient.dll. Usa la voz y la configuración de la persona.
+  - Voz del sistema: la voz predeterminada de Windows (en este equipo, Sabina). Si no es en español, usa la primera voz en español.
+- **Linux (preparado, sin probar todavía):**
+  - Lector: Orca, por su control remoto D-Bus (PresentMessage, que también va al braille).
+  - Voz del sistema: speech-dispatcher, la misma que usa Orca (en Debian, normalmente eSpeak NG).
+- **Otras voces:** en "Opciones avanzadas de voz" aparecen todas las voces instaladas:
+  - las SAPI 5, incluidas las compradas aparte;
+  - las de Windows OneCore (en este equipo: Raúl, Laura, Pablo, Helena y Sabina).
+  También se ajusta la velocidad.
+- **Voces de pago:** el proyecto no incluye ni vende voces de propietario. Solo usa las que la persona tiene instaladas con su propia licencia, si esa licencia permite usarlas en otros programas.
+- **Más adelante:** Piper, una voz neuronal libre (GPL 3 o posterior). Solo con voces de licencia libre; varias voces de Piper en español, como "Sharvard", son solo para uso no comercial.
 
 ### Confirmar que se hizo
 
@@ -113,10 +127,31 @@ Según la configuración:
 Las órdenes de nivel 1 no necesitan confirmación, porque la respuesta misma sirve de confirmación.
 
 ### Sonidos (sonidos.py)
-- Seis sonidos de menos de 0,2 segundos: empezar, terminar, hecho, pregunta, cancelar y error.
-- Hay dos bancos, suaves y claros, o la opción sin sonidos.
-- Los genera el programa con fórmulas matemáticas, así que son libres y del proyecto.
-- Se tocan sin esperar, así no interrumpen la escucha.
+
+Por defecto suenan chasquidos de dedos:
+
+| Aviso | Por defecto |
+|---|---|
+| Empieza a escuchar | un chasquido |
+| Termina de escuchar | nada (enseguida suena el resultado; dos avisos seguidos se confundirían con "dos chasquidos") |
+| Orden simple hecha | un chasquido |
+| Orden importante hecha | dos chasquidos |
+| Pide confirmación | dos chasquidos |
+| Error, no entendió o canceló | tres chasquidos |
+
+- Cada combinación se puede cambiar en la configuración, con el botón "Combinaciones de chasquidos".
+- Los chasquidos están en `sonidos/chasquidos` (chasquido-1.wav, chasquido-2.wav y chasquido-3.wav). Los actuales son provisorios, generados con Python, y se reemplazan por grabaciones poniendo archivos con el mismo nombre (ver el LEEME.md de esa carpeta).
+- También hay pitidos suaves y claros, generados con matemática, o la opción sin sonidos.
+- Todos duran menos de 0,2 segundos y se tocan sin esperar, así no interrumpen la escucha.
+
+### Sin conexión a internet (nucleo.py y conexion.py)
+
+Queda preparado para cuando haya órdenes con internet; todavía no hay ninguna. En ordenes.ini, una orden con `internet = si` funciona así:
+
+- Si no hay conexión, dice "No hay conexión a internet. Lo haré cuando vuelva la conexión." y guarda el pedido, sin repetirlo.
+- Cada 20 segundos revisa si volvió la conexión. Cuando vuelve, hace los pedidos guardados.
+- Recién a la tercera insistencia pregunta si quieres revisar la conexión del equipo. Si confirmas, dice el estado del modo avión, del Wi-Fi y del cable, y si Windows ve internet.
+- Para saber si hay internet le pregunta a Windows (Network List Manager), sin enviar nada a internet.
 
 ### Ventana de configuración (ventana_config.py)
 
@@ -128,7 +163,7 @@ Las opciones están en el orden de version-0.2.md:
 2. Tecla para hablar y velocidad del doble toque.
 3. Micrófono.
 4. Voz, con un botón de opciones avanzadas para elegir la voz y la velocidad.
-5. Sonidos de aviso, con un botón para probarlos.
+5. Sonidos de aviso (por defecto, chasquidos), con botones para probarlos y para cambiar las combinaciones de chasquidos.
 6. IA por internet: solo queda preparada; se guarda, pero todavía no se usa.
 7. Editar órdenes (abre ordenes.ini), nombres propios y carpetas permitidas.
 8. Forma de confirmar.
@@ -144,11 +179,13 @@ Solo usa controles estándar. Cada uno tiene su etiqueta y una letra para Alt. E
 - **Teclado:** el gancho de Windows.
 - **Núcleo:** atiende los eventos de a uno.
 - **Vosk:** procesa el audio.
-- **Voz propia:** SAPI.
+- **Voz del sistema:** SAPI.
+- **Vigilar internet:** solo mientras haya pedidos esperando conexión.
 
 Se comunican con colas y `wx.CallAfter`, así nada se congela.
 
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.
-- Linux: voz por Orca (D-Bus) y speech-dispatcher, y una tecla para hablar que funcione en Wayland.
+- Linux: probar la voz por Orca y speech-dispatcher, y hacer una tecla para hablar que funcione en Wayland.
+- Reemplazar los chasquidos provisorios por grabaciones.

@@ -12,6 +12,7 @@ import queue
 import threading
 import time
 
+from . import conexion
 from .actuar import Acciones
 from .configuracion import TECLAS
 
@@ -19,6 +20,8 @@ log = logging.getLogger(__name__)
 
 PREGUNTA_VENCE_SEGUNDOS = 120
 VECES_CON_INSTRUCCIONES = 3  # las primeras preguntas explican qué teclas usar
+INSISTENCIAS_PARA_OFRECER = 3  # recién a la tercera vez ofrece revisar la conexión
+REVISAR_CONEXION_CADA = 20  # segundos, mientras haya pedidos esperando internet
 
 
 class Nucleo:
@@ -35,6 +38,11 @@ class Nucleo:
         self.al_abrir_configuracion = lambda: None
         self.terminado = threading.Event()
         self._preguntas_hechas = 0
+        self.hay_internet = conexion.hay_internet
+        self.describir_conexion = conexion.describir_conexion
+        self.esperando_internet = []   # pedidos guardados hasta que vuelva la conexión
+        self._insistencias = {}        # orden -> cuántas veces se pidió sin internet
+        self._vigilando = False
         self._cola = queue.Queue()
         self._hilo = None
 
@@ -81,6 +89,8 @@ class Nucleo:
                 self.procesar_texto(dato)
             elif tipo == "decir":
                 self.decir(dato)
+            elif tipo == "internet_volvio":
+                self._internet_volvio()
         except Exception:
             log.exception("Error atendiendo %s", tipo)
             self.sonidos.tocar("error")
@@ -170,6 +180,11 @@ class Nucleo:
             self.sonidos.tocar("error")
             self.decir("Esa orden es delicada y todavía no está permitida.")
             return
+        if orden.internet:
+            if not self.hay_internet():
+                self._sin_internet(intencion)
+                return
+            self._insistencias.pop(orden.clave, None)
         if orden.nivel == 3 and not confirmado:
             preguntar = getattr(self.acciones, "pregunta_" + orden.accion, None)
             frase = preguntar(intencion) if preguntar else f"¿Hago esto: {intencion.texto}?"
@@ -199,9 +214,58 @@ class Nucleo:
         sonido = modo in ("sonido", "ambos") or (modo == "mixta" and not importante)
         habla = modo in ("frase", "ambos") or (modo == "mixta" and importante)
         if sonido:
-            self.sonidos.tocar("ok")
+            self.sonidos.tocar("importante" if importante else "ok")
         if habla:
             self.decir(frase)
+
+    # ------------------------------------------------------------ sin internet
+
+    def _sin_internet(self, intencion):
+        """Avisa, guarda el pedido para cuando vuelva la conexión y, recién a la
+        tercera insistencia, ofrece revisar la conexión del equipo."""
+        clave = intencion.orden.clave
+        veces = self._insistencias.get(clave, 0) + 1
+        self._insistencias[clave] = veces
+        if not any(i.orden.clave == clave and i.parametro == intencion.parametro
+                   for i in self.esperando_internet):
+            self.esperando_internet.append(intencion)
+        self._vigilar_conexion()
+        frase = "No hay conexión a internet. Lo haré cuando vuelva la conexión."
+        if veces >= INSISTENCIAS_PARA_OFRECER:
+            self._insistencias[clave] = 0
+            self._preguntar(frase + " ¿Quieres que revise la conexión del equipo: "
+                            "Wi-Fi, cable y modo avión?", self._comprobar_conexion)
+        else:
+            self.sonidos.tocar("error")
+            self.decir(frase)
+
+    def _comprobar_conexion(self):
+        self.decir(self.describir_conexion())
+
+    def _vigilar_conexion(self):
+        if self._vigilando:
+            return
+        self._vigilando = True
+
+        def vigilar():
+            while self.esperando_internet and not self.terminado.is_set():
+                time.sleep(REVISAR_CONEXION_CADA)
+                if self.hay_internet():
+                    if self._hilo is not None:
+                        self.enviar("internet_volvio")
+                    else:  # modo texto: no hay cola de eventos
+                        self.manejar("internet_volvio")
+                    break
+            self._vigilando = False
+
+        threading.Thread(target=vigilar, daemon=True, name="vigilar-internet").start()
+
+    def _internet_volvio(self):
+        pedidos, self.esperando_internet = self.esperando_internet, []
+        self._insistencias.clear()
+        for intencion in pedidos:
+            log.info("Volvió internet: hago %s", intencion.orden.clave)
+            self.ejecutar(intencion)
 
     # ------------------------------------------------------------ preguntas
 

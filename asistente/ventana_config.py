@@ -19,16 +19,19 @@ import wx
 from . import configuracion as cfg
 from .configuracion import ORDENES
 from .escuchar import listar_microfonos
+from .sonidos import AVISOS
 from .voz import elegir_voz, listar_voces_sapi
 
 log = logging.getLogger(__name__)
 
 TEXTO_MIC_PREDETERMINADO = "Micrófono predeterminado de Windows"
-TEXTO_VOZ_AUTOMATICA = "Elegir sola una voz en español"
+TEXTO_VOZ_AUTOMATICA = "Voz predeterminada de Windows (si no es en español, la primera en español)"
 
 
 def _etiqueta(padre, sizer, texto):
-    sizer.Add(wx.StaticText(padre, label=texto), 0, wx.TOP | wx.LEFT | wx.RIGHT, 8)
+    etiqueta = wx.StaticText(padre, label=texto)
+    etiqueta.Wrap(460)
+    sizer.Add(etiqueta, 0, wx.TOP | wx.LEFT | wx.RIGHT, 8)
 
 
 def _agregar(sizer, control):
@@ -68,8 +71,11 @@ class VozAvanzada(wx.Dialog):
             log.exception("No se pudieron listar las voces")
             voces = []
         self.voz = _choice(panel, s, "&Voz instalada en el sistema:",
-                           {"": TEXTO_VOZ_AUTOMATICA, **{v: v for v in voces}})
+                           {"": TEXTO_VOZ_AUTOMATICA, **dict(voces)})
         _elegir(self.voz, voz_actual)
+        _etiqueta(panel, s, "Aparecen todas las voces instaladas en el sistema, gratuitas o compradas "
+                            "aparte. El asistente no incluye voces de pago: usa las que tengas "
+                            "instaladas con tu propia licencia.")
         _etiqueta(panel, s, "V&elocidad (de -10, lenta, a 10, rápida):")
         self.velocidad = _agregar(s, wx.Slider(panel, value=velocidad, minValue=-10, maxValue=10,
                                                style=wx.SL_HORIZONTAL | wx.SL_LABELS))
@@ -100,6 +106,47 @@ class VozAvanzada(wx.Dialog):
             self._sapi.Speak("Hola, así sueno con esta voz y esta velocidad.", 1 | 2)
         except Exception:
             log.exception("No se pudo probar la voz")
+
+
+class CombinacionesChasquidos(wx.Dialog):
+    """Cuántos chasquidos suena cada aviso. Al elegir, suena para probar."""
+
+    def __init__(self, padre, actuales, sonidos=None):
+        super().__init__(padre, title="Combinaciones de chasquidos")
+        self.sonidos = sonidos
+        panel = wx.Panel(self)
+        s = wx.BoxSizer(wx.VERTICAL)
+        _etiqueta(panel, s, "Elige cuántos chasquidos suena en cada caso. "
+                            "Al cambiar una opción, suena para probarla.")
+        self.opciones = {}
+        for aviso, texto in AVISOS.items():
+            control = _choice(panel, s, f"{texto}:", cfg.CANTIDAD_CHASQUIDOS)
+            _elegir(control, actuales.get(aviso, cfg.CHASQUIDOS_POR_DEFECTO[aviso]))
+            control.Bind(wx.EVT_CHOICE, self._probar)
+            self.opciones[aviso] = control
+        restablecer = _agregar(s, wx.Button(panel, label="&Restablecer los valores por defecto"))
+        restablecer.Bind(wx.EVT_BUTTON, self._restablecer)
+        botones = wx.StdDialogButtonSizer()
+        aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
+        aceptar.SetDefault()
+        botones.AddButton(aceptar)
+        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, "Cancelar"))
+        botones.Realize()
+        s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
+        panel.SetSizer(s)
+        s.Fit(self)
+        self.opciones["empezar"].SetFocus()
+
+    def valores(self):
+        return {aviso: _valor(control) for aviso, control in self.opciones.items()}
+
+    def _probar(self, evento):
+        if self.sonidos is not None:
+            self.sonidos.tocar_chasquidos(int(_valor(evento.GetEventObject())))
+
+    def _restablecer(self, evento):
+        for aviso, control in self.opciones.items():
+            _elegir(control, cfg.CHASQUIDOS_POR_DEFECTO[aviso])
 
 
 class EditorLista(wx.Dialog):
@@ -189,6 +236,7 @@ class VentanaConfiguracion(wx.Dialog):
         self._velocidad = config.get("voz", "velocidad")
         self._nombres = config.nombres()
         self._carpetas = config.get("carpetas", "extra")
+        self._chasquidos = {a: config.get("sonidos", f"chasquidos_{a}") for a in AVISOS}
         panel = wx.Panel(self)
         s = wx.BoxSizer(wx.VERTICAL)
 
@@ -225,6 +273,8 @@ class VentanaConfiguracion(wx.Dialog):
         _elegir(self.banco, config.get("sonidos", "banco"))
         b = _agregar(s, wx.Button(panel, label="&Probar sonidos"))
         b.Bind(wx.EVT_BUTTON, self._probar_sonidos)
+        b = _agregar(s, wx.Button(panel, label="Com&binaciones de chasquidos..."))
+        b.Bind(wx.EVT_BUTTON, self._combinaciones)
 
         # 6. IA por internet (preparado para más adelante).
         self.ia = _choice(panel, s, "&Conectar una IA por internet (todavía no se usa):", cfg.PROVEEDORES_IA)
@@ -274,11 +324,21 @@ class VentanaConfiguracion(wx.Dialog):
         banco = _valor(self.banco)
 
         def tocar():
-            for nombre in ("empezar", "terminar", "ok", "pregunta", "cancelar", "error"):
-                sonidos.tocar(nombre, banco)
-                time.sleep(0.4)
+            if banco == "chasquidos":
+                for cantidad in (1, 2, 3):
+                    sonidos.tocar_chasquidos(cantidad)
+                    time.sleep(0.7)
+            else:
+                for aviso in AVISOS:
+                    sonidos.tocar(aviso, banco)
+                    time.sleep(0.5)
 
         threading.Thread(target=tocar, daemon=True).start()
+
+    def _combinaciones(self, evento):
+        with CombinacionesChasquidos(self, self._chasquidos, self.sonidos) as d:
+            if d.ShowModal() == wx.ID_OK:
+                self._chasquidos = d.valores()
 
     def _editar_ordenes(self, evento):
         if sys.platform == "win32":
@@ -320,4 +380,6 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("ia", "clave", self.clave.GetValue().strip())
         config.set("ordenes", "confirmacion", _valor(self.confirmar))
         config.set("carpetas", "extra", self._carpetas)
+        for aviso, cantidad in self._chasquidos.items():
+            config.set("sonidos", f"chasquidos_{aviso}", cantidad)
         config.set_nombres(self._nombres)

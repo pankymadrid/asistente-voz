@@ -23,5 +23,11 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **Bibliotecas de ejecución de GCC** (dentro de Vosk). De la Free Software Foundation. GPL 3 con la excepción de biblioteca de ejecución de GCC.
 - **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser, colorama y numpy.** De sus respectivos autores. Licencias MIT, BSD, Apache 2.0 y MPL 2.0; ver la carpeta licencias.
 
-Los sonidos de aviso los genera el propio asistente con fórmulas matemáticas.
-Son parte del proyecto, bajo la misma licencia GPL 2 o posterior.
+## Sonidos
+
+- **Chasquidos de dedos provisorios** (sonidos/chasquidos). Generados por el proyecto con Python. GPL 2 o posterior. Se reemplazarán por grabaciones de Punky; su licencia y crédito se anotarán aquí.
+- **Pitidos suaves y claros.** Generados por el proyecto con fórmulas matemáticas. GPL 2 o posterior.
+
+## Voces
+
+El asistente no incluye voces: habla por el lector de pantalla (NVDA u Orca) o por las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher con eSpeak NG. Las voces de propietario solo se usan si la persona las tiene instaladas con su propia licencia. Si más adelante se incluye Piper, aquí se anotarán Piper y cada voz incluida, solo con licencias libres.

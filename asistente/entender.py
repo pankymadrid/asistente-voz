@@ -51,6 +51,7 @@ class Orden:
     nivel: int = 1
     parametro: bool = False
     importante: bool = False
+    internet: bool = False
     ayuda: str = ""
     normalizadas: list = field(default_factory=list)
 
@@ -119,6 +120,7 @@ class Entendedor:
                 nivel=nivel,
                 parametro=_si(s.get("parametro", "no")),
                 importante=_si(s.get("importante", "no")),
+                internet=_si(s.get("internet", "no")),
                 ayuda=s.get("ayuda", frases[0] if frases else seccion).strip(),
                 normalizadas=[normalizar(f) for f in frases],
             ))

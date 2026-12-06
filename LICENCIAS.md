@@ -95,6 +95,12 @@ Es la misma licencia de NVDA. Funciona así:
 7. **Sin garantía.** Hay que decir claramente que el programa se entrega "sin garantía".
 8. **Marcas.** Las licencias de software no dan permiso para usar marcas. No conviene llamar al programa "NVDA algo" ni "Orca algo", ni usar sus logos. Sí se puede decir "funciona con NVDA y Orca".
 9. **ASIO.** No incluir los archivos *-asio.dll de sounddevice, porque tienen otra licencia y no los necesitamos.
+10. **Voces.**
+    - El asistente no incluye ni vende voces de propietario. Solo usa las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher, o las que la persona compró con su propia licencia, si esa licencia permite usarlas en otros programas.
+    - Si más adelante se incluye Piper (GPL 3 o posterior, compatible con nuestra GPL 2 o posterior), cada voz tiene su propia licencia. Muchas son solo de uso no comercial, como la española "Sharvard". Solo se pueden incluir voces con licencia libre, anotadas en CREDITOS.md.
+11. **Sonidos.**
+    - Los chasquidos y pitidos actuales los generó el proyecto: son GPL 2 o posterior.
+    - Si se reemplazan por grabaciones, deben ser propias o CC0, o tener otra licencia libre compatible, con su crédito en CREDITOS.md.
 
 ---
 

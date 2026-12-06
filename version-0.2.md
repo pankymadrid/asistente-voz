@@ -41,10 +41,11 @@ Definida por Punky el 6 de diciembre de 2026.
 - Las combinaciones exactas se pueden cambiar en la configuración.
 
 ## Voz por defecto
-- Opción D: configurable. Por defecto (opción A) usa la voz del sistema operativo:
-  - En Windows: las voces instaladas de Windows (SAPI 5 / OneCore).
-  - En Linux: speech-dispatcher (en Debian normalmente con eSpeak NG), la misma que usa Orca.
-- Opcional más adelante: Piper (voz neuronal libre, más pesada). El programa Piper es libre (el repositorio mantenido es GPL-3.0-or-later, compatible con nuestra GPL-2.0-or-later). Cada voz de Piper tiene su propia licencia y muchas, como la española "Sharvard", son solo de uso no comercial: incluir solo voces con licencia libre y anotarlas en CREDITOS.md.
+- Por defecto habla por NVDA (en Linux, por Orca).
+- Si NVDA no está instalado o no se puede usar, usa la voz por defecto de Windows (SAPI 5 / OneCore). En Linux, speech-dispatcher (en Debian normalmente con eSpeak NG), la misma que usa Orca.
+- Configurable: se pueden instalar y elegir otras voces, tanto gratuitas como de propietario.
+  - El asistente usa las voces que ya están instaladas en el sistema (por ejemplo voces SAPI 5 compradas aparte por el usuario). El proyecto no incluye ni vende voces de propietario; solo las usa si el usuario tiene su propia licencia y esa licencia permite usarlas en otros programas.
+  - Opcional más adelante: Piper (voz neuronal libre, más pesada). El programa es GPL-3.0-or-later, compatible con nuestra GPL-2.0-or-later. Cada voz de Piper tiene su propia licencia y muchas, como la española "Sharvard", son solo de uso no comercial: incluir solo voces con licencia libre y anotarlas en CREDITOS.md.
 
 ## Ventana de configuración
 Simple, en una sola ventana, hecha con wxPython (accesible con NVDA y Orca; no usar Tkinter). Opciones, en este orden:

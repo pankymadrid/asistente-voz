@@ -43,11 +43,26 @@ DOBLE_TOQUE_TEXTO = {
     "lento": "Lento (650 milisegundos)",
 }
 MOTORES = {
-    "auto": "Automática: por NVDA si está abierto, si no, voz propia",
-    "nvda": "Siempre por NVDA",
-    "propia": "Siempre con voz propia del asistente",
+    "auto": "Por el lector de pantalla (NVDA u Orca); si no está, voz del sistema",
+    "propia": "Siempre con voz propia (la voz del sistema elegida en opciones avanzadas)",
 }
-BANCOS = {"suave": "Suaves", "claro": "Claros", "ninguno": "Sin sonidos"}
+BANCOS = {
+    "chasquidos": "Chasquidos de dedos",
+    "suave": "Pitidos suaves",
+    "claro": "Pitidos claros",
+    "ninguno": "Sin sonidos",
+}
+CANTIDAD_CHASQUIDOS = {
+    "0": "Ninguno",
+    "1": "Un chasquido",
+    "2": "Dos chasquidos",
+    "3": "Tres chasquidos",
+}
+# Cuántos chasquidos suena cada aviso por defecto (ver sonidos.py).
+CHASQUIDOS_POR_DEFECTO = {
+    "empezar": "1", "terminar": "0", "ok": "1", "importante": "2",
+    "pregunta": "2", "error": "3", "cancelar": "3",
+}
 PROVEEDORES_IA = {
     "ninguna": "Ninguna",
     "claude": "Claude (Anthropic)",
@@ -71,7 +86,9 @@ ESQUEMA = {
     ("voz", "motor"): ("opcion", "auto", MOTORES),
     ("voz", "voz_propia"): ("texto", "", None),
     ("voz", "velocidad"): ("entero", 0, (-10, 10)),
-    ("sonidos", "banco"): ("opcion", "suave", BANCOS),
+    ("sonidos", "banco"): ("opcion", "chasquidos", BANCOS),
+    **{("sonidos", f"chasquidos_{aviso}"): ("opcion", cantidad, CANTIDAD_CHASQUIDOS)
+       for aviso, cantidad in CHASQUIDOS_POR_DEFECTO.items()},
     ("ia", "proveedor"): ("opcion", "ninguna", PROVEEDORES_IA),
     ("ia", "clave"): ("texto", "", None),
     ("ordenes", "confirmacion"): ("opcion", "mixta", CONFIRMACION),

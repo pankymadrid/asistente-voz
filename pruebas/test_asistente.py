@@ -343,13 +343,92 @@ class PruebaSonidos(unittest.TestCase):
     def test_genera_sonidos_cortos(self):
         import wave
 
-        s = Sonidos(Configuracion(Path(DATOS) / "config-sonidos.ini"), Path(DATOS) / "sonidos")
+        s = Sonidos(Configuracion(Path(DATOS) / "config-sonidos.ini"), Path(DATOS) / "sonidos",
+                    Path(DATOS) / "chasquidos")
         s.preparar()
         for banco in ("suave", "claro"):
             for nombre in NOTAS:
                 with wave.open(str(s.archivo(nombre, banco))) as w:
                     duracion = w.getnframes() / w.getframerate()
                 self.assertLess(duracion, 0.2, nombre)
+        for cantidad in (1, 2, 3):
+            with wave.open(str(s.archivo_chasquidos(cantidad))) as w:
+                self.assertLess(w.getnframes() / w.getframerate(), 0.2, cantidad)
+
+    def test_chasquidos_por_defecto(self):
+        c = Configuracion(Path(DATOS) / "config-chasquidos.ini")
+        s = Sonidos(c, Path(DATOS) / "sonidos", Path(DATOS) / "chasquidos")
+        self.assertEqual(c.get("sonidos", "banco"), "chasquidos")
+        esperado = {"empezar": 1, "terminar": None, "ok": 1, "importante": 2,
+                    "pregunta": 2, "error": 3, "cancelar": 3}
+        for aviso, cantidad in esperado.items():
+            archivo = s.archivo(aviso)
+            self.assertEqual(archivo.name if archivo else None,
+                             f"chasquido-{cantidad}.wav" if cantidad else None, aviso)
+        c.set("sonidos", "chasquidos_terminar", "1")
+        self.assertEqual(s.archivo("terminar").name, "chasquido-1.wav")
+
+    def test_chasquidos_del_proyecto_existen(self):
+        from asistente.sonidos import CARPETA_CHASQUIDOS
+
+        for cantidad in (1, 2, 3):
+            self.assertTrue((CARPETA_CHASQUIDOS / f"chasquido-{cantidad}.wav").exists())
+
+
+class PruebaImportanteYSinInternet(unittest.TestCase):
+    def test_importante_suena_dos_chasquidos(self):
+        n = nuevo_nucleo({("ordenes", "confirmacion"): "sonido"})
+        n.procesar_texto("escribe hola")
+        self.assertEqual(n.sonidos.tocados[-1], "pregunta")
+        n.confirmar()
+        self.assertEqual(n.sonidos.tocados[-1], "importante")
+
+    def test_sin_internet_guarda_y_ofrece_a_la_tercera(self):
+        n = nuevo_nucleo()
+        n.entendedor.recargar_si_cambio()
+        hora = next(o for o in n.entendedor.ordenes if o.clave == "hora")
+        hora.internet = True  # solo para la prueba: ninguna orden usa internet todavía
+        conectado = [False]
+        n.hay_internet = lambda: conectado[0]
+        n.describir_conexion = lambda: "El modo avión está apagado, el Wi-Fi está desconectado."
+        try:
+            for vez in (1, 2):
+                n.procesar_texto("qué hora es")
+                self.assertEqual(n.voz.dichos[-1],
+                                 "No hay conexión a internet. Lo haré cuando vuelva la conexión.")
+                self.assertIsNone(n.pendiente, f"no debe ofrecer revisar la vez {vez}")
+            n.procesar_texto("qué hora es")
+            self.assertIn("¿Quieres que revise la conexión del equipo", n.voz.dichos[-1])
+            self.assertEqual(len(n.esperando_internet), 1)  # no se guarda repetido
+            n.confirmar()
+            self.assertEqual(n.voz.dichos[-1], "El modo avión está apagado, el Wi-Fi está desconectado.")
+            conectado[0] = True
+            n._internet_volvio()
+            self.assertTrue(n.voz.dichos[-1].startswith(("Son las", "Es la")))
+            self.assertEqual(n.esperando_internet, [])
+        finally:
+            n.terminado.set()
+
+
+class PruebaVozYConexion(unittest.TestCase):
+    def test_voz_predeterminada_y_onecore(self):
+        from asistente.voz import PREFIJO_ONECORE, MotorSAPI, listar_voces_sapi
+
+        voces = dict(listar_voces_sapi())
+        self.assertTrue(any(k.startswith(PREFIJO_ONECORE) for k in voces), voces)
+        m = MotorSAPI("", 0)
+        self.assertIn("Spanish", m.voz_actual())
+        onecore = next(k for k in voces if k.startswith(PREFIJO_ONECORE))
+        m.ajustar(onecore, 2)
+        self.assertEqual(m.voz_actual(), onecore[len(PREFIJO_ONECORE):])
+
+    def test_conexion(self):
+        from asistente import conexion
+
+        self.assertIsInstance(conexion.hay_internet(), bool)
+        frase = conexion.describir_conexion()
+        self.assertIn("modo avión", frase)
+        self.assertIn("internet", frase)
 
 
 class PruebaInicioAutomatico(unittest.TestCase):
@@ -391,6 +470,11 @@ class PruebaVentana(unittest.TestCase):
         v.Destroy()
         d = VozAvanzada(None, "", 0)
         self.assertGreater(d.voz.GetCount(), 1)
+        d.Destroy()
+        from asistente.ventana_config import CombinacionesChasquidos
+
+        d = CombinacionesChasquidos(None, {})
+        self.assertEqual(d.valores()["error"], "3")
         d.Destroy()
         self.assertTrue(crear_icono().IsOk())
         app.Destroy()
