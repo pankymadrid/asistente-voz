@@ -1,8 +1,10 @@
-# Arquitectura del asistente (versión 0.2)
+# Arquitectura del asistente (versión 0.2.1)
 
 La versión 0.2 es el **núcleo independiente** del camino 4 (híbrido) de informe-referencias.md.
+La 0.2.1 le suma el instalador, el primer inicio, el permiso con contraseña, las donaciones,
+el paquete para Debian y los pendientes de version-0.2.md (ver "Novedades de la versión 0.2.1").
 El complemento pequeño de NVDA queda para la versión 0.3.
-Lo que manda sobre el comportamiento es version-0.2.md.
+Lo que manda sobre el comportamiento es version-0.2.md, más instalador-y-primer-inicio.md.
 
 ## Cómo se usa
 
@@ -42,9 +44,30 @@ proyecto-asistente/
     configuracion.py       config.ini con valores por defecto declarados
     ventana_config.py      ventana de configuración (wxPython)
     inicio_automatico.py   clave Run del usuario (Windows) o autostart (Linux)
+    ventanas_extra.py      primer inicio y perfil, donaciones, registro voluntario
+    donaciones.py          cuándo pedir o agradecer, y códigos de agradecimiento
+    ed25519.py             firma digital Ed25519 en Python puro (revisa los códigos)
+    permiso_sistema.py     confirmar con la contraseña del equipo (Windows y Linux)
+    microfono.py           punto de nivel, "Te escucho bien", Probar y tono
+    colores.py             colores de las ventanas: sistema, normal, oscuro, alto contraste
+    teclado_linux.py       tecla para hablar en Linux, con X11 (sin probar)
+  proyecto.ini             único lugar con las direcciones web (donaciones, plan empresarial)
+  PRIVACIDAD.md            política de privacidad
+  PERMISOS.txt             lo que puede hacer el asistente (se muestra en el instalador)
   sonidos/chasquidos/      chasquido-1, -2 y -3.wav (provisorios; se pueden reemplazar por grabaciones)
   pruebas/                 pruebas automáticas
   licencias/               licencias de terceros
+  empaquetar/              instalador de Windows y paquete .deb
+    asistente.spec         receta de PyInstaller
+    instalador.iss         guion de Inno Setup
+    construir_windows.py   arma el programa y compila el instalador
+    construir_deb.py       arma el paquete .deb (en Python puro)
+    modo_texto.py          arranque de AsistenteVoz-texto.exe
+    asistente.ico          ícono del programa
+  herramientas/            solo para Punky
+    codigos_agradecimiento.py  crea códigos de agradecimiento firmados
+    crear-codigo.bat       lo mismo, con doble clic
+  claves-privadas/         clave privada para firmar (NO va en git ni en el instalador)
 ```
 
 La configuración, el registro y los pitidos se guardan en la carpeta de datos del usuario: `%APPDATA%\AsistenteVoz`.
@@ -91,7 +114,8 @@ Si el parecido es bajo, sugiere en vez de abrir.
 **Carpetas permitidas:**
 
 - Las personales y las que se agregan en la configuración.
-- Si una orden necesita otra carpeta, pregunta. Si la persona confirma, la abre y la agrega a la lista.
+- Las personales necesitan permiso una sola vez, con la contraseña del equipo (desde 0.2.1).
+- Si una orden necesita otra carpeta, pregunta. Si la persona confirma, pide la contraseña del equipo, la abre y la agrega a la lista.
 
 **Dictado:** "escribe" y el texto.
 
@@ -165,8 +189,13 @@ Las opciones están en el orden de version-0.2.md:
 4. Voz, con un botón de opciones avanzadas para elegir la voz y la velocidad.
 5. Sonidos de aviso (por defecto, chasquidos), con botones para probarlos y para cambiar las combinaciones de chasquidos.
 6. IA por internet: solo queda preparada; se guarda, pero todavía no se usa.
-7. Editar órdenes (abre ordenes.ini), nombres propios y carpetas permitidas.
+7. Editar órdenes (abre ordenes.ini), nombres propios y carpetas permitidas (agregar una pide la contraseña del equipo).
 8. Forma de confirmar.
+9. Colores de las ventanas (nuevo en 0.2.1).
+10. Quién usa este computador y cómo tratarte: personal o compartido, y nombre (nuevo en 0.2.1).
+11. Donaciones y registro voluntario (nuevo en 0.2.1).
+
+En el punto 3, cada micrófono tiene un punto que se ilumina, aviso hablado, "Comprobar si me escucha", "Probar: escucharme por los audífonos" y el tono avanzado. La ventana se puede desplazar si no cabe en la pantalla.
 
 Solo usa controles estándar. Cada uno tiene su etiqueta y una letra para Alt. Enter acepta y Escape cancela.
 
@@ -183,6 +212,76 @@ Solo usa controles estándar. Cada uno tiene su etiqueta y una letra para Alt. E
 - **Vigilar internet:** solo mientras haya pedidos esperando conexión.
 
 Se comunican con colas y `wx.CallAfter`, así nada se congela.
+
+## Novedades de la versión 0.2.1
+
+### Primer inicio y perfil (ventanas_extra.py, bandeja.py)
+- La primera vez que se abre, una ventana pregunta si el computador es **personal** o **compartido**.
+- Si es personal, pregunta, de forma opcional, el nombre o sobrenombre. Lo usa para saludar: "Asistente listo, Punky."
+- Si es compartido, no guarda datos personales (borra el nombre) y habla de forma neutra.
+- "Decidir después" (Escape) la vuelve a mostrar la próxima vez.
+- Se cambia en la configuración, con el botón "Quién usa este computador y cómo tratarte", que también tiene "Borrar mi nombre".
+
+### Permiso con la contraseña del equipo (permiso_sistema.py)
+Se pide antes de dar permiso a las carpetas personales (una sola vez) y a cada carpeta nueva, tanto por voz como en la configuración.
+- **Windows:**
+  - Se abre la ventana de credenciales propia de Windows (CredUIPromptForWindowsCredentials).
+  - Lo escrito pasa directo a Windows (LogonUser) y se revisa que sea la misma cuenta que usa el equipo.
+  - La contraseña nunca se vuelve texto de Python ni se anota en el registro; la memoria se borra apenas Windows responde.
+  - Con PIN puede no funcionar: entonces pide la contraseña de la cuenta.
+- **Cuenta sin contraseña:** se confirma con Control derecho + Enter (este equipo está así).
+- **Linux:** pkexec (polkit), que pide la contraseña de superusuario.
+
+### Donaciones (donaciones.py, ventanas_extra.py)
+- **Pedido mensual:** una vez al mes, al iniciar, se abre una ventana con "Donar", "Ya doné" y "Recordarme el próximo mes" (Escape). El primer pedido llega 30 días después de instalar. Nunca bloquea nada.
+- **Cuándo deja de pedir:** "Ya doné", "Donar" o un código de agradecimiento válido apagan el pedido mensual.
+- **Agradecimiento anual:** desde ahí, una vez al año, contado desde la instalación, aparece un mensaje con "Donar de nuevo" y "Ahora no".
+- **Desde la configuración:** el botón "Donaciones y registro voluntario" permite donar, ingresar un código, llenar el registro voluntario y leer la política de privacidad.
+- **Registro voluntario:** pide nombre, correo y tipo de uso, y se guarda solo en este equipo. Si eliges "Institución o empresa", aparece el aviso del plan empresarial.
+- **Direcciones web:** están en proyecto.ini, sección [enlaces]. Si una está vacía, el asistente avisa que la página todavía no está lista.
+
+### Códigos de agradecimiento (donaciones.py, ed25519.py, herramientas/)
+- **Qué lleva un código:** 8 bytes (versión, tipo D/P/E, fecha y un número al azar) más una firma Ed25519 de 64 bytes, escritos en base32.
+- **Cómo se ve:** "ASV-XXXXXX-XXXXXX-…", unos 120 caracteres. Es largo por la firma, así que está pensado para copiar y pegar.
+- **Cómo se revisa:** sin internet, con la clave pública que está dentro de donaciones.py.
+- **Crear códigos:** `herramientas\crear-codigo.bat` (o `codigos_agradecimiento.py codigo D`). El código queda copiado en el portapapeles.
+- **Dónde está la clave privada:** `claves-privadas\clave-privada-ed25519.txt`. Está en .gitignore, y el instalador y el .deb la excluyen. **Hay que guardar un respaldo fuera del equipo.**
+- **Código en el instalador:** el instalador revisa el código con `AsistenteVoz.exe --verificar-codigo` y lo deja en `%APPDATA%\AsistenteVoz\codigo-instalador.txt`. Al iniciar, el asistente lo guarda y borra ese archivo.
+
+### Micrófono (microfono.py, ventana_config.py)
+- **Punto de nivel:** cada micrófono es un botón de opción con un punto al lado. El punto es gris sin sonido, amarillo con sonido bajo y verde cuando el nivel es bueno. Los micrófonos solo se abren mientras la ventana de configuración está abierta.
+- **Aviso hablado (por defecto):** al elegir un micrófono, el asistente pide hablar y, tres segundos después, dice "Te escucho bien", "Te escucho muy bajo" o "No llega sonido de este micrófono". También hay un botón "Comprobar si me escucha".
+- **"Probar: escucharme por los audífonos":** durante 5 segundos, lo que entra por el micrófono sale por los audífonos.
+- **Avanzado:** un tono suave, de 220 a 880 Hz, que sube y baja con la voz mientras se comprueba.
+
+### Colores (colores.py)
+- **Por defecto, los de Windows:** si Windows usa alto contraste, no se toca nada; si usa el modo oscuro, se usa la paleta oscura.
+- **También se puede elegir:** normal, oscuro con letras blancas, o alto contraste (fondo negro, letras blancas y campos con letras amarillas).
+- **Cuándo se nota el cambio:** se aplica al abrir cada ventana.
+
+### Instalador para Windows (empaquetar/)
+1. **Armar el programa:** PyInstaller arma `AsistenteVoz.exe` (sin consola) y `AsistenteVoz-texto.exe`, con Python incluido. Al lado van el modelo de Vosk, los sonidos, las licencias y los textos. Se excluyen los archivos ASIO y la clave privada.
+2. **Compilar el instalador:** Inno Setup crea `dist\AsistenteVoz-0.2.1-instalador.exe`. Sus pasos son los de instalador-y-primer-inicio.md, más la página de privacidad y el código opcional.
+3. **Licencia y permisos:** se muestran en un cuadro de texto que NVDA lee, con su casilla de aceptación. Sin marcarla, "Siguiente" explica qué falta.
+4. **Dónde se instala:** por defecto en `%LOCALAPPDATA%\Programs\Asistente de voz`, sin permiso de administrador.
+5. **Desinstalador:** quita el inicio automático y pregunta si borrar `%APPDATA%\AsistenteVoz`.
+
+Comando: `.venv\Scripts\python.exe empaquetar\construir_windows.py`. Si no encuentra Inno Setup, arma solo el programa.
+
+### Paquete para Debian 13 Trixie (empaquetar/construir_deb.py)
+- **Cómo se arma:** se arma desde Windows, en Python puro. Queda en `dist\asistente-voz_0.2.1-1_amd64.deb`.
+- **Cómo se instala:** `sudo apt install ./asistente-voz_0.2.1-1_amd64.deb`.
+- **Qué instala:**
+  - el programa en `/opt/asistente-voz`, con vosk, sounddevice y srt en `vendor/`;
+  - los comandos `asistente-voz` y `asistente-voz-texto`;
+  - el ícono en el menú.
+- **De qué depende:** wxPython, numpy, python3-xlib, PortAudio, speech-dispatcher y pkexec, todos de Debian. Recomienda Orca.
+- **Tecla para hablar:** usa la extensión RECORD de X11, sin agregar al usuario al grupo "input". Se explica en la descripción del paquete y al instalar. No puede bloquear Enter y Escape, y no funciona en Wayland.
+- **Sin probar todavía:**
+  - todo el paquete, porque no hay Debian en este equipo;
+  - abrir programas por nombre en Linux;
+  - leer el portapapeles, el título y la batería;
+  - el dictado y el volumen. Esas órdenes siguen siendo solo de Windows.
 
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.

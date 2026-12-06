@@ -39,6 +39,32 @@ Revisé los archivos de licencia reales de cada pieza. Cuando no venían en el e
 
 Nota: requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt y websockets llegaron como dependencias de Vosk, porque Vosk sirve también para descargar modelos y transcribir. Varias de ellas quizás no se necesiten en el programa final.
 
+### Nuevo en la versión 0.2.1: herramientas para armar el instalador y el paquete
+
+Revisado el 6 de diciembre de 2026.
+
+| Pieza | Versión | Licencia | ¿Va dentro de lo que se distribuye? | Dónde lo verifiqué |
+|---|---|---|---|---|
+| PyInstaller | 6.22.3 | GPL 2 o posterior, **con una excepción para el "bootloader"**: el pequeño programa de arranque que queda dentro de AsistenteVoz.exe se puede distribuir con cualquier programa, con cualquier licencia | Sí, el bootloader va dentro de los .exe | licenses\COPYING.txt del paquete, copiado en licencias\PyInstaller-GPL-2.0-con-excepcion.txt |
+| pyinstaller-hooks-contrib | 2026.10 | GPL 2 o posterior y Apache 2.0 | No: solo se usa para armar | Metadatos del paquete |
+| altgraph, pefile, packaging, setuptools, pywin32-ctypes | — | MIT, BSD y Apache 2.0 | No: llegaron con PyInstaller y solo se usan para armar | Metadatos de los paquetes |
+| Inno Setup | 7.1.1 | Licencia propia de Inno Setup (Jordan Russell y Martijn Laan), de tipo BSD: permite cualquier uso, incluso comercial, si se mantienen los avisos de copyright | Sí, el programa de instalación y el desinstalador están hechos con Inno Setup | https://jrsoftware.org/files/is/license.txt, copiado en licencias\InnoSetup-licencia.txt |
+| Ed25519 (firma de los códigos) | — | Código propio del proyecto, GPL 2 o posterior, escrito a partir del RFC 8032 | Sí | asistente\ed25519.py |
+
+**Atención con Inno Setup:** la licencia permite el uso comercial gratis, pero la página oficial *pide* (no obliga) que "todos los usuarios comerciales" compren una licencia comercial (https://jrsoftware.org/isorder.php). Mientras el proyecto sea gratuito y viva de donaciones, no corresponde. Si más adelante el plan empresarial genera ingresos, conviene comprar una o donar a Inno Setup.
+
+### Nuevo en la versión 0.2.1: paquete para Debian
+
+Dentro del .deb, en /opt/asistente-voz/vendor, van tres piezas que Debian no trae:
+
+| Pieza | Versión | Licencia |
+|---|---|---|
+| vosk para Linux x86_64 (con libvosk.so) | 0.3.45 | Apache 2.0 |
+| sounddevice (versión universal, sin PortAudio dentro) | 0.5.6 | MIT |
+| srt (un solo archivo) | 3.5.3 | MIT |
+
+El paquete pide a Debian estas piezas, que no van dentro del .deb: python3-wxgtk4.0 (wxWindows Library Licence), python3-numpy (BSD), python3-cffi (MIT), python3-requests (Apache 2.0), python3-tqdm (MPL 2.0 y MIT), python3-xlib (LGPL 2.1 o posterior), libportaudio2 (MIT), speech-dispatcher (GPL 2 o posterior y LGPL), pkexec (LGPL 2 o posterior), xdg-user-dirs y xdg-utils (GPL y MIT), pulseaudio-utils o alsa-utils (LGPL y GPL). Recomienda Orca (LGPL 2.1 o posterior). Todas son compatibles con la GPL 3.
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |
@@ -94,7 +120,12 @@ Es la misma licencia de NVDA. Funciona así:
    - Permitir que la persona la reemplace por otra versión. Al ser un archivo aparte, esto ya se cumple.
 7. **Sin garantía.** Hay que decir claramente que el programa se entrega "sin garantía".
 8. **Marcas.** Las licencias de software no dan permiso para usar marcas. No conviene llamar al programa "NVDA algo" ni "Orca algo", ni usar sus logos. Sí se puede decir "funciona con NVDA y Orca".
-9. **ASIO.** No incluir los archivos *-asio.dll de sounddevice, porque tienen otra licencia y no los necesitamos.
+9. **ASIO.** No incluir los archivos *-asio.dll de sounddevice, porque tienen otra licencia y no los necesitamos. Desde la versión 0.2.1 la receta de PyInstaller los saca sola y construir_windows.py revisa que no queden.
+12. **Instalador y paquete (desde 0.2.1).**
+    - El instalador muestra la licencia GPL y la deja instalada (COPYING), junto con la carpeta licencias.
+    - Hay que mantener el aviso de copyright de Inno Setup.
+    - El código fuente, incluidos los guiones de armado de la carpeta empaquetar, debe estar disponible donde se publique el instalador. La dirección va en proyecto.ini (codigo_fuente).
+    - La clave privada de los códigos de agradecimiento no es código fuente: no se publica.
 10. **Voces.**
     - El asistente no incluye ni vende voces de propietario. Solo usa las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher, o las que la persona compró con su propia licencia, si esa licencia permite usarlas en otros programas.
     - Si más adelante se incluye Piper (GPL 3 o posterior, compatible con nuestra GPL 2 o posterior), cada voz tiene su propia licencia. Muchas son solo de uso no comercial, como la española "Sharvard". Solo se pueden incluir voces con licencia libre, anotadas en CREDITOS.md.

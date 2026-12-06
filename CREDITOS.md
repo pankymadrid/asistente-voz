@@ -23,6 +23,17 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **Bibliotecas de ejecución de GCC** (dentro de Vosk). De la Free Software Foundation. GPL 3 con la excepción de biblioteca de ejecución de GCC.
 - **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser, colorama y numpy.** De sus respectivos autores. Licencias MIT, BSD, Apache 2.0 y MPL 2.0; ver la carpeta licencias.
 
+## Herramientas para armar el instalador y el paquete (desde la versión 0.2.1)
+
+- **PyInstaller.** Del equipo de PyInstaller. GPL 2 o posterior con excepción para el bootloader.
+  https://pyinstaller.org
+- **Inno Setup.** Copyright (C) 1997-2026 Jordan Russell y Martijn Laan. Licencia propia de Inno Setup.
+  https://jrsoftware.org/isinfo.php — El instalador para Windows está hecho con Inno Setup.
+- **Ed25519 (RFC 8032).** Algoritmo de Daniel J. Bernstein y colaboradores; RFC de Simon Josefsson e
+  Ilari Liusvaara. Nuestra implementación en Python puro (asistente/ed25519.py) es GPL 2 o posterior.
+- **En la versión para Debian:** python-xlib (LGPL 2.1 o posterior), srt de Chris Down (MIT) y
+  speech-dispatcher, del proyecto Brailcom y colaboradores (GPL 2 o posterior).
+
 ## Sonidos
 
 - **Chasquidos de dedos provisorios** (sonidos/chasquidos). Generados por el proyecto con Python. GPL 2 o posterior. Se reemplazarán por grabaciones de Punky; su licencia y crédito se anotarán aquí.
