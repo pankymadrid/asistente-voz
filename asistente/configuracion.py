@@ -1,0 +1,167 @@
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+"""Configuración: lee y guarda config.ini con valores por defecto declarados.
+
+Idea tomada de NVDA (config/configSpec.py): cada ajuste tiene tipo y valor por
+defecto; si el archivo tiene un valor malo, se usa el valor por defecto.
+"""
+
+import configparser
+import logging
+import os
+import sys
+import threading
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+PROYECTO = Path(__file__).resolve().parent.parent
+MODELO = PROYECTO / "modelos" / "vosk-model-small-es-0.42"
+ORDENES = PROYECTO / "ordenes.ini"
+DLL_NVDA = PROYECTO / "lib" / "nvdaControllerClient.dll"
+
+
+def carpeta_datos():
+    """Carpeta donde se guardan la configuración, el registro y los sonidos."""
+    if os.environ.get("ASISTENTE_DATOS"):
+        return Path(os.environ["ASISTENTE_DATOS"])
+    if sys.platform == "win32":
+        return Path(os.environ.get("APPDATA", Path.home())) / "AsistenteVoz"
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "asistente-voz"
+
+
+# Opciones posibles de cada ajuste: valor guardado -> texto que ve la persona.
+TECLAS = {
+    "control_derecho": "Control derecho",
+    "control_izquierdo": "Control izquierdo",
+}
+DOBLE_TOQUE = {"rapido": 300, "normal": 450, "lento": 650}
+DOBLE_TOQUE_TEXTO = {
+    "rapido": "Rápido (300 milisegundos)",
+    "normal": "Normal (450 milisegundos)",
+    "lento": "Lento (650 milisegundos)",
+}
+MOTORES = {
+    "auto": "Automática: por NVDA si está abierto, si no, voz propia",
+    "nvda": "Siempre por NVDA",
+    "propia": "Siempre con voz propia del asistente",
+}
+BANCOS = {"suave": "Suaves", "claro": "Claros", "ninguno": "Sin sonidos"}
+PROVEEDORES_IA = {
+    "ninguna": "Ninguna",
+    "claude": "Claude (Anthropic)",
+    "openai": "OpenAI",
+    "gemini": "Gemini (Google)",
+    "local": "Modelo local en este equipo",
+}
+CONFIRMACION = {
+    "mixta": "Sonido para lo simple y frase para lo importante",
+    "sonido": "Solo sonido",
+    "frase": "Solo frase",
+    "ambos": "Sonido y frase",
+}
+
+# (sección, clave): (tipo, valor por defecto, opciones o rango)
+ESQUEMA = {
+    ("general", "iniciar_al_encender"): ("bool", False, None),
+    ("teclado", "tecla"): ("opcion", "control_derecho", TECLAS),
+    ("teclado", "doble_toque"): ("opcion", "normal", DOBLE_TOQUE),
+    ("microfono", "nombre"): ("texto", "", None),
+    ("voz", "motor"): ("opcion", "auto", MOTORES),
+    ("voz", "voz_propia"): ("texto", "", None),
+    ("voz", "velocidad"): ("entero", 0, (-10, 10)),
+    ("sonidos", "banco"): ("opcion", "suave", BANCOS),
+    ("ia", "proveedor"): ("opcion", "ninguna", PROVEEDORES_IA),
+    ("ia", "clave"): ("texto", "", None),
+    ("ordenes", "confirmacion"): ("opcion", "mixta", CONFIRMACION),
+    ("carpetas", "extra"): ("lista", [], None),
+}
+
+VERDADERO = ("si", "sí", "true", "1", "yes")
+FALSO = ("no", "false", "0")
+
+
+class Configuracion:
+    def __init__(self, archivo=None):
+        self.archivo = Path(archivo) if archivo else carpeta_datos() / "config.ini"
+        self._cp = self._nuevo_parser()
+        self._candado = threading.Lock()
+        self.cargar()
+
+    @staticmethod
+    def _nuevo_parser():
+        cp = configparser.ConfigParser(delimiters=("=",), interpolation=None)
+        cp.optionxform = str
+        return cp
+
+    def cargar(self):
+        cp = self._nuevo_parser()
+        if self.archivo.exists():
+            try:
+                cp.read(self.archivo, encoding="utf-8")
+            except configparser.Error:
+                log.exception("config.ini dañado; se usan valores por defecto")
+                cp = self._nuevo_parser()
+        self._cp = cp
+
+    def get(self, seccion, clave):
+        tipo, defecto, extra = ESQUEMA[(seccion, clave)]
+        with self._candado:
+            crudo = self._cp.get(seccion, clave, fallback=None)
+        if crudo is None:
+            return list(defecto) if tipo == "lista" else defecto
+        crudo = crudo.strip()
+        if tipo == "bool":
+            if crudo.lower() in VERDADERO:
+                return True
+            if crudo.lower() in FALSO:
+                return False
+            return defecto
+        if tipo == "entero":
+            try:
+                n = int(crudo)
+            except ValueError:
+                return defecto
+            return n if extra[0] <= n <= extra[1] else defecto
+        if tipo == "opcion":
+            return crudo if crudo in extra else defecto
+        if tipo == "lista":
+            return [p.strip() for p in crudo.split("|") if p.strip()]
+        return crudo
+
+    def set(self, seccion, clave, valor):
+        tipo = ESQUEMA[(seccion, clave)][0]
+        if tipo == "bool":
+            texto = "si" if valor else "no"
+        elif tipo == "lista":
+            texto = " | ".join(valor)
+        else:
+            texto = str(valor)
+        with self._candado:
+            if not self._cp.has_section(seccion):
+                self._cp.add_section(seccion)
+            self._cp.set(seccion, clave, texto)
+
+    def nombres(self):
+        """Nombres propios de la persona: 'alias1 | alias2' -> ruta."""
+        with self._candado:
+            if not self._cp.has_section("nombres"):
+                return {}
+            return dict(self._cp.items("nombres"))
+
+    def set_nombres(self, nombres):
+        with self._candado:
+            self._cp.remove_section("nombres")
+            self._cp.add_section("nombres")
+            for alias, destino in nombres.items():
+                self._cp.set("nombres", alias, destino)
+
+    def guardar(self):
+        self.archivo.parent.mkdir(parents=True, exist_ok=True)
+        temporal = self.archivo.with_suffix(".tmp")
+        with self._candado:
+            with open(temporal, "w", encoding="utf-8") as f:
+                f.write("# Configuración del asistente de voz. Se puede editar con el Bloc de notas.\n")
+                self._cp.write(f)
+        os.replace(temporal, self.archivo)
