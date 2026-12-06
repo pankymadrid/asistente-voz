@@ -1,4 +1,4 @@
-; Asistente de voz accesible
+﻿; Asistente de voz accesible
 ; Copyright (C) 2026 Punky y colaboradores
 ; Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 ;
@@ -154,9 +154,9 @@ begin
   ExtractTemporaryFile('licencia.txt');
   ExtractTemporaryFile('permisos.txt');
   ExtractTemporaryFile('privacidad.txt');
-  Ok := FileCopy(ExpandConstant('{tmp}\licencia.txt'), Carpeta + '\Licencia GPL 2 o posterior.txt', False);
-  Ok := FileCopy(ExpandConstant('{tmp}\permisos.txt'), Carpeta + '\Permisos del asistente.txt', False) and Ok;
-  Ok := FileCopy(ExpandConstant('{tmp}\privacidad.txt'), Carpeta + '\Politica de privacidad.txt', False) and Ok;
+  Ok := CopyFile(ExpandConstant('{tmp}\licencia.txt'), Carpeta + '\Licencia GPL 2 o posterior.txt', False);
+  Ok := CopyFile(ExpandConstant('{tmp}\permisos.txt'), Carpeta + '\Permisos del asistente.txt', False) and Ok;
+  Ok := CopyFile(ExpandConstant('{tmp}\privacidad.txt'), Carpeta + '\Politica de privacidad.txt', False) and Ok;
   if Ok then
     MsgBox('Guardé la licencia, los permisos y la política de privacidad en Documentos, ' +
       'carpeta "Asistente de voz".', mbInformation, MB_OK)
