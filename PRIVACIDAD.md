@@ -1,0 +1,86 @@
+# Política de privacidad del Asistente de voz
+
+Versión 1, del 6 de diciembre de 2026.
+
+> Esto no es asesoría legal. Está escrito pensando en la ley chilena de datos
+> personales (Ley 21.719, que según la Ley 21.855 empieza a regir el 15 de
+> octubre de 2027). Hay que revisarlo con un abogado cuando el proyecto crezca.
+
+## En pocas palabras
+
+- El asistente funciona **sin enviar nada a internet**. Tu voz se convierte en
+  texto dentro de tu computador.
+- Lo que guarda (configuración, tu nombre si lo das y el registro de donante
+  si lo llenas) queda **solo en tu computador**, en tu carpeta de usuario.
+- Todo es **voluntario**: descargar, instalar y usar el asistente nunca exige
+  dar datos.
+- Puedes **ver, cambiar y borrar** tus datos cuando quieras, desde la configuración.
+- **Nunca** guardamos tarjetas ni cuentas bancarias.
+
+## Quién es responsable
+
+El proyecto Asistente de voz, a cargo de Punky. Mientras no exista la página web
+del proyecto, no hay un servidor que reciba datos: todo queda en tu equipo. Cuando
+exista la web, aquí se publicará un correo de contacto para ejercer tus derechos.
+
+## Qué datos usa el asistente, para qué y dónde quedan
+
+| Dato | Para qué | Dónde queda | ¿Es obligatorio? |
+|---|---|---|---|
+| Tu voz, solo mientras mantienes apretada la tecla | Entender la orden | No se guarda. Se transforma en texto en tu equipo y se descarta | Solo si quieres hablarle |
+| El texto de la orden | Hacer la orden y anotar errores en el registro del programa (asistente.log) | Tu equipo | Sí, para usar el asistente |
+| Si el computador es personal o compartido | Saber si puede guardar tu nombre | Tu equipo | Sí, pero puedes decidirlo después |
+| Tu nombre o sobrenombre | Saludarte y hablarte | Tu equipo (solo si el computador es personal) | No |
+| Carpetas permitidas y nombres propios | Abrir tus programas y carpetas | Tu equipo | No |
+| Registro de donante: nombre, correo y tipo de uso | Recordar que apoyaste el proyecto y, si es una institución, informarte del plan empresarial | Tu equipo | No (el tipo de uso solo si te registras) |
+| Código de agradecimiento | Dejar de pedirte donaciones | Tu equipo. Se revisa sin internet | No |
+
+Los archivos quedan en:
+
+- Windows: `%APPDATA%\AsistenteVoz` (por ejemplo `C:\Users\tu-usuario\AppData\Roaming\AsistenteVoz`).
+- Linux: `~/.config/asistente-voz`.
+
+## La contraseña del equipo
+
+Antes de dar permiso para usar tus carpetas personales o una carpeta nueva, el
+asistente te pide confirmar con la contraseña del equipo. Esa contraseña la
+escribes en la ventana propia de Windows (o de Linux) y **la revisa el sistema
+operativo**. El asistente no la guarda, no la anota en ningún registro ni la envía
+a ningún lado.
+
+## Internet
+
+- Hoy ninguna orden usa internet.
+- Para saber si hay conexión, el asistente le pregunta a Windows, sin enviar nada.
+- Si más adelante conectas una IA por internet (opción de la configuración), lo
+  que le pidas a esa IA se enviará a la empresa que elijas, con sus propias reglas
+  de privacidad. Esa opción viene apagada.
+- Los botones "Donar" y "Más información" solo abren la página web en tu navegador.
+
+## Pagos y donaciones
+
+Los pagos y donaciones los maneja una plataforma de pagos externa, que se elegirá
+más adelante. El proyecto **nunca** guarda tarjetas ni cuentas bancarias.
+
+## Tus derechos
+
+Según la ley chilena puedes pedir **acceso**, **rectificación**, **supresión**,
+**oposición**, **portabilidad** y **bloqueo** de tus datos. Como hoy todo queda en
+tu computador, puedes hacerlo tú mismo:
+
+- **Ver y cambiar:** Configuración → "Quién usa este computador" y "Donaciones y
+  registro voluntario" → "Registro voluntario de donantes".
+- **Borrar:** los botones "Borrar mi nombre" y "Borrar mis datos". Al desinstalar,
+  el desinstalador pregunta si borrar también todos tus datos guardados.
+- **Llevártelos:** el archivo `config.ini` de la carpeta de datos se puede abrir
+  con el Bloc de notas y copiar.
+
+## Niños, niñas y adolescentes
+
+El asistente no pide la edad ni datos especiales. Si lo usa una persona menor de
+edad, se recomienda marcar el computador como compartido o no dar el nombre.
+
+## Cambios a esta política
+
+Si cambia, se anotará aquí la nueva versión y la fecha, y el instalador mostrará
+el texto nuevo.

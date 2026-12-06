@@ -2,3 +2,10 @@
 modelos/
 __pycache__/
 *.log
+
+# Clave privada para firmar codigos de agradecimiento: NUNCA va en git
+claves-privadas/
+# Salidas de la construccion del instalador y del paquete .deb
+construccion/
+dist/
+*.spec.bak
