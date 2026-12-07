@@ -13,7 +13,10 @@ Pasos:
    licencias, COPYING, CREDITOS.md, LICENCIAS.md, PRIVACIDAD.md y PERMISOS.txt.
 3. Revisa que no vayan archivos prohibidos (ASIO, la clave privada).
 4. Prepara los textos que muestra el instalador (en RTF, que se lee con NVDA).
-5. Si encuentra Inno Setup (ISCC.exe), compila dist\\AsistenteVoz-VERSION-instalador.exe.
+5. Prepara NVDA en construccion\\nvda (lo descarga de nvaccess.org si falta): el
+   instalador oficial, para ofrecerlo si no hay lector de pantalla, y
+   nvdaControllerClient.dll, para que el instalador hable por NVDA.
+6. Si encuentra Inno Setup (ISCC.exe), compila dist\\AsistenteVoz-VERSION-instalador.exe.
 """
 
 import argparse
@@ -156,6 +159,49 @@ def preparar_textos():
         (TEXTOS / f"{nombre}.txt").write_text(texto, encoding="utf-8-sig")
 
 
+NVDA = CONSTRUCCION / "nvda"
+API_NVDA = "https://api.nvaccess.org/nvdaUpdateCheck?versionType=stable&version=2024.1"
+DESCARGAS_NVDA = "https://download.nvaccess.org/releases"
+
+
+def preparar_nvda():
+    """Deja en construccion\\nvda el instalador oficial de NVDA y el controlador de 32 bits.
+
+    Si faltan, los descarga de nvaccess.org y revisa el SHA-1 que publica NV Access.
+    Devuelve el nombre del instalador de NVDA, o None si no se pudo (el instalador
+    del asistente se arma igual, pero sin la opción de instalar NVDA).
+    """
+    import hashlib
+    import io
+    import urllib.request
+    import zipfile
+
+    NVDA.mkdir(parents=True, exist_ok=True)
+    existentes = sorted(NVDA.glob("nvda_*.exe"))
+    controlador = NVDA / "nvdaControllerClient.dll"
+    if existentes and controlador.exists():
+        return existentes[-1].name
+    try:
+        datos = urllib.request.urlopen(API_NVDA, timeout=30).read().decode()
+        info = dict(linea.split(": ", 1) for linea in datos.splitlines() if ": " in linea)
+        v = info["version"]
+        exe = NVDA / f"nvda_{v}.exe"
+        if not exe.exists():
+            contenido = urllib.request.urlopen(info["launcherUrl"], timeout=600).read()
+            if hashlib.sha1(contenido).hexdigest() != info["launcherHash"].lower():
+                raise ValueError("el instalador de NVDA descargado no coincide con su SHA-1")
+            exe.write_bytes(contenido)
+        if not controlador.exists():
+            z = urllib.request.urlopen(f"{DESCARGAS_NVDA}/{v}/nvda_{v}_controllerClient.zip",
+                                       timeout=120).read()
+            with zipfile.ZipFile(io.BytesIO(z)) as archivo:
+                controlador.write_bytes(archivo.read("x86/nvdaControllerClient.dll"))
+        return exe.name
+    except Exception as e:  # sin internet, por ejemplo
+        print(f"Atención: no pude preparar NVDA ({e}).")
+        return None
+
+
 def buscar_iscc(indicado=None):
     candidatos = [indicado] if indicado else []
     candidatos += [shutil.which("ISCC.exe") or shutil.which("iscc")]
@@ -169,13 +215,16 @@ def buscar_iscc(indicado=None):
     return None
 
 
-def compilar_instalador(iscc, v):
+def compilar_instalador(iscc, v, nvda_exe=None):
     from asistente.configuracion import enlace
 
     SALIDA.mkdir(exist_ok=True)
-    subprocess.run([iscc, f"/DAppVersion={v}", f"/DUrlDonaciones={enlace('donaciones')}",
-                    f"/DFuente={PROGRAMA}", f"/DTextos={TEXTOS}", f"/DSalida={SALIDA}",
-                    str(EMPAQUETAR / "instalador.iss")], check=True, cwd=EMPAQUETAR)
+    opciones = [f"/DAppVersion={v}", f"/DUrlDonaciones={enlace('donaciones')}",
+                f"/DFuente={PROGRAMA}", f"/DTextos={TEXTOS}", f"/DSalida={SALIDA}",
+                f"/DNvdaDir={NVDA}"]
+    if nvda_exe:
+        opciones.append(f"/DNvdaExe={nvda_exe}")
+    subprocess.run([iscc, *opciones, str(EMPAQUETAR / "instalador.iss")], check=True, cwd=EMPAQUETAR)
     return SALIDA / f"AsistenteVoz-{v}-instalador.exe"
 
 
@@ -200,7 +249,11 @@ def main():
         print("Atención: no encontré Inno Setup (ISCC.exe). El programa quedó armado, "
               "pero falta compilar el instalador.")
         return 1
-    print(f"Instalador listo: {compilar_instalador(iscc, v)}")
+    nvda_exe = preparar_nvda()
+    if not (NVDA / "nvdaControllerClient.dll").exists():
+        print("Atención: falta nvdaControllerClient.dll; no se puede compilar el instalador.")
+        return 1
+    print(f"Instalador listo: {compilar_instalador(iscc, v, nvda_exe)}")
     return 0
 
 
