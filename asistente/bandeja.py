@@ -11,7 +11,7 @@ import sys
 import wx
 import wx.adv
 
-from . import NOMBRE, VERSION, inicio_automatico
+from . import NOMBRE, VERSION, inicio_automatico, lectores
 from .configuracion import DOBLE_TOQUE
 from .donaciones import Donaciones
 from .teclado import VK_TECLAS, Detector, crear_gancho
@@ -121,6 +121,7 @@ class AppAsistente(wx.App):
             if info:
                 n.enviar("decir", "Gracias por tu apoyo. Tu código de agradecimiento quedó guardado.")
             if primera_vez:
+                self.ofrecer_lector()  # Linux sin lector de pantalla: ofrecer Orca
                 self.primer_inicio()
                 return  # el primer día no se piden donaciones
             que = self.donaciones.que_mostrar()
@@ -129,6 +130,22 @@ class AppAsistente(wx.App):
                 self._modal(VentanaDonacion(self.marco, self.donaciones, que))
         except Exception:
             log.exception("Error en la bienvenida")
+
+    def ofrecer_lector(self):
+        """Primer inicio en Linux sin lector de pantalla: ofrecer activar Orca, antes de
+        mostrar ventanas que sin lector no se podrían leer."""
+        if not lectores.debe_ofrecer_orca():
+            return
+        n = self.nucleo
+        n.enviar("decir", lectores.PREGUNTA_ORCA)
+        dialogo = wx.MessageDialog(self.marco, lectores.PREGUNTA_ORCA, NOMBRE,
+                                   wx.YES_NO | wx.YES_DEFAULT | wx.ICON_QUESTION)
+        dialogo.SetYesNoLabels("&Sí, activar Orca", "&No")
+        if self._modal(dialogo) == wx.ID_YES:
+            if lectores.activar_orca():
+                n.enviar("decir", "Activé Orca. Desde ahora te leerá las ventanas.")
+            else:
+                n.enviar("decir", "No pude activar Orca.")
 
     def primer_inicio(self):
         n = self.nucleo

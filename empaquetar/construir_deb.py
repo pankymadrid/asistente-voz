@@ -44,7 +44,9 @@ DEPENDENCIAS = [
     "speech-dispatcher", "pkexec | policykit-1", "xdg-user-dirs", "xdg-utils",
     "pulseaudio-utils | alsa-utils",
 ]
-RECOMIENDA = ["orca"]
+# speech-dispatcher va en Depends (más fuerte que Recommends): sin él el asistente no habla.
+# xclip sirve para "lee la selección" y "lee lo copiado".
+RECOMIENDA = ["orca", "xclip | xsel"]
 
 DESCRIPCION = """Asistente de voz accesible para personas ciegas
  Escucha órdenes por voz mientras se mantiene apretada una tecla (doble toque
@@ -264,6 +266,175 @@ def armar(salida=SALIDA):
     return archivo
 
 
+# ------------------------------------------------------------ carpeta para pendrive
+
+INSTALAR_SH = r"""#!/bin/sh
+# Asistente de voz accesible. GPL 2 o posterior.
+# Instalador para Debian 13 Trixie desde un pendrive. Habla desde el inicio con
+# speech-dispatcher (spd-say) o espeak-ng, explica cada paso y pide la contraseña
+# de superusuario con pkexec para instalar el paquete .deb.
+# Si Orca está funcionando, no habla con otra voz: Orca ya lee lo que se escribe aquí.
+
+cd "$(dirname "$0")" || exit 1
+CARPETA=$(pwd)
+DEB=$(ls asistente-voz_*_amd64.deb 2>/dev/null | sort | tail -n 1)
+ULTIMO=""
+
+decir() {
+    ULTIMO="$1"
+    printf '\n%s\n' "$1"
+    if pgrep -x orca >/dev/null 2>&1; then
+        return
+    fi
+    if command -v spd-say >/dev/null 2>&1; then
+        spd-say -w -l es -- "$1" 2>/dev/null && return
+    fi
+    if command -v espeak-ng >/dev/null 2>&1; then
+        espeak-ng -v es -- "$1" 2>/dev/null && return
+    fi
+    if command -v espeak >/dev/null 2>&1; then
+        espeak -v es -- "$1" 2>/dev/null
+    fi
+}
+
+# preguntar "texto": devuelve 0 si la respuesta es sí.
+preguntar() {
+    decir "$1 Escribe s y aprieta Enter para sí. Solo Enter para no. Para repetir, r y Enter."
+    while true; do
+        read -r respuesta || return 1
+        case "$respuesta" in
+            r|R) decir "$ULTIMO" ;;
+            s|S|si|sí|Si|Sí|SI|SÍ) return 0 ;;
+            *) return 1 ;;
+        esac
+    done
+}
+
+terminar() {
+    decir "$1 Aprieta Enter para cerrar esta ventana."
+    read -r _
+    exit "${2:-0}"
+}
+
+decir "Bienvenida al instalador del Asistente de voz para Debian 13. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
+
+if [ -z "$DEB" ]; then
+    terminar "No encontré el paquete asistente-voz punto deb en esta carpeta. Copia la carpeta completa del pendrive." 1
+fi
+
+if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
+    if preguntar "No hay un lector de pantalla funcionando. ¿Quieres que active Orca, el lector de pantalla de Linux?"; then
+        gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true 2>/dev/null
+        gsettings set org.cinnamon.desktop.a11y.applications screen-reader-enabled true 2>/dev/null
+        (orca --replace >/dev/null 2>&1 &)
+        sleep 3
+        decir "Activé Orca. Desde ahora él te lee esta ventana."
+    fi
+fi
+
+if ! preguntar "Voy a instalar el asistente. Necesita internet, para bajar algunas piezas de Debian, y la contraseña de superusuario, o sea la de administrador. ¿Sigo?"; then
+    terminar "No instalé nada."
+fi
+
+decir "Ahora el sistema te pedirá la contraseña. Puede aparecer una ventana, con el cursor ya en el campo de la contraseña, o puede pedirla aquí mismo. Escríbela y aprieta Enter. Mientras la escribes no se ve nada: es normal."
+
+if command -v pkexec >/dev/null 2>&1; then
+    pkexec apt-get install -y "$CARPETA/$DEB"
+    resultado=$?
+else
+    sudo apt-get install -y "$CARPETA/$DEB"
+    resultado=$?
+fi
+
+if [ "$resultado" -ne 0 ]; then
+    terminar "No se pudo instalar. Puede ser la contraseña, o que no hay internet. Puedes volver a intentarlo, o usar el comando que está en el archivo LEEME punto t x t." 1
+fi
+
+decir "Listo: el asistente quedó instalado. Para abrirlo después, búscalo en el menú como Asistente de voz."
+if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
+    if preguntar "Con la instalación llegó Orca, el lector de pantalla. ¿Quieres activarlo ahora?"; then
+        gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true 2>/dev/null
+        gsettings set org.cinnamon.desktop.a11y.applications screen-reader-enabled true 2>/dev/null
+        (orca --replace >/dev/null 2>&1 &)
+        sleep 3
+    fi
+fi
+if preguntar "¿Abro el asistente ahora?"; then
+    (nohup asistente-voz >/dev/null 2>&1 &)
+    sleep 2
+fi
+terminar "Terminé."
+"""
+
+INSTALAR_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=Instalar el Asistente de voz
+Comment=Instala el Asistente de voz accesible (habla desde el inicio)
+Exec=sh -c 'exec sh "$(dirname "$1")/instalar-asistente.sh"' instalar %k
+Icon=system-software-install
+Terminal=true
+Categories=Accessibility;
+"""
+
+LEEME = """ASISTENTE DE VOZ ACCESIBLE {v}, PARA DEBIAN 13 TRIXIE
+Software libre, GPL 2 o posterior.
+
+CÓMO INSTALAR
+1. Abre esta carpeta del pendrive.
+2. Abre con doble clic el archivo "instalar-asistente" (Instalar el Asistente de voz).
+   Se abre una terminal que habla, explica cada paso y pide la contraseña de
+   superusuario (la de administrador).
+   - Si el escritorio pregunta si confías en el lanzador, elige "Confiar y lanzar".
+   - Si pregunta qué hacer con el archivo, elige "Ejecutar en una terminal".
+   - Si no se abre, usa el comando de respaldo de más abajo.
+3. Hace falta internet: Debian baja algunas piezas que el asistente necesita.
+
+COMANDO DE RESPALDO, POR TERMINAL
+Abre una terminal en esta carpeta (clic derecho en la carpeta, "Abrir en una
+terminal") y escribe:
+
+    sudo apt install ./asistente-voz_{v}-1_amd64.deb
+
+Escribe tu contraseña y aprieta Enter (mientras la escribes no se ve nada).
+Si aparece un aviso que dice "Download is performed unsandboxed as root" (la
+descarga se hace sin aislamiento como superusuario), no es un error: pasa porque
+el archivo está en un pendrive.
+
+Otra forma de abrir el instalador que habla, por terminal:
+
+    sh instalar-asistente.sh
+
+DESPUÉS DE INSTALAR
+- Abre "Asistente de voz" desde el menú, o escribe: asistente-voz
+- La tecla para hablar es Control derecho: tócala dos veces y mantenla apretada
+  mientras hablas.
+- El paquete recomienda Orca (lector de pantalla), speech-dispatcher (voz) y
+  xclip (para leer lo marcado y lo copiado). Al primer inicio, si no hay lector
+  de pantalla funcionando, el asistente ofrece activar Orca.
+- La tecla para hablar funciona en sesiones X11 (Cinnamon, XFCE), no en Wayland.
+"""
+
+
+def armar_pendrive(deb, salida=SALIDA):
+    """Carpeta lista para copiar a un pendrive: el .deb, el instalador que habla y LEEME.txt."""
+    import shutil
+
+    v = version()
+    carpeta = salida / "pendrive-linux"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    viejos = [p.name for p in carpeta.glob("asistente-voz_*_amd64.deb") if p.name != deb.name]
+    if viejos:  # no se borran solos: avisar para que alguien los saque a mano
+        print(f"Atención: en {carpeta} quedan paquetes de otras versiones: {', '.join(viejos)}")
+    shutil.copy2(deb, carpeta / deb.name)
+    # Saltos de línea de Linux (LF), aunque se arme en Windows.
+    (carpeta / "instalar-asistente.sh").write_bytes(INSTALAR_SH.encode("utf-8"))
+    (carpeta / "instalar-asistente.desktop").write_bytes(INSTALAR_DESKTOP.encode("utf-8"))
+    (carpeta / "LEEME.txt").write_bytes(LEEME.format(v=v).encode("utf-8"))
+    return carpeta
+
+
 if __name__ == "__main__":
-    print(f"Paquete listo: {armar()}")
+    deb = armar()
+    print(f"Paquete listo: {deb}")
+    print(f"Carpeta para pendrive: {armar_pendrive(deb)}")
     sys.exit(0)
