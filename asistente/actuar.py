@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import lectura
 from .configuracion import TECLAS
 from .entender import normalizar
 
@@ -232,32 +233,45 @@ class Acciones:
         return Resultado(respuesta=f"Hoy es {DIAS[hoy.weekday()]} {hoy.day} de "
                                    f"{MESES[hoy.month - 1]} de {hoy.year}.")
 
-    def accion_portapapeles(self, intencion, confirmado):
-        import win32clipboard
+    # Lectura básica propia (para cuando no hay lector de pantalla): ver lectura.py.
 
-        texto = None
-        for _ in range(5):
-            try:
-                win32clipboard.OpenClipboard()
-                break
-            except Exception:
-                time.sleep(0.05)
-        else:
-            return Resultado(error="No pude leer el portapapeles.")
+    def accion_portapapeles(self, intencion, confirmado):
         try:
-            if win32clipboard.IsClipboardFormatAvailable(win32clipboard.CF_UNICODETEXT):
-                texto = win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT)
-        finally:
-            win32clipboard.CloseClipboard()
+            texto = lectura.portapapeles()
+        except OSError:
+            return Resultado(error="No pude leer el portapapeles.")
         if not texto or not texto.strip():
-            return Resultado(respuesta="El portapapeles no tiene texto.")
+            return Resultado(respuesta="No hay texto copiado.")
         return Resultado(respuesta=texto)
 
     def accion_titulo(self, intencion, confirmado):
-        import win32gui
-
-        titulo = win32gui.GetWindowText(win32gui.GetForegroundWindow()).strip()
+        titulo = lectura.titulo()
         return Resultado(respuesta=titulo or "La ventana activa no tiene título.")
+
+    def accion_donde(self, intencion, confirmado):
+        programa, titulo = lectura.donde()
+        if not programa and not titulo:
+            return Resultado(respuesta="No sé en qué ventana estás.")
+        if not titulo or (programa and normalizar(titulo) == normalizar(programa)):
+            return Resultado(respuesta=f"Estás en {programa}.")
+        if not programa:
+            return Resultado(respuesta=f"Estás en la ventana {titulo}.")
+        return Resultado(respuesta=f"Estás en {programa}, ventana: {titulo}.")
+
+    def accion_seleccion(self, intencion, confirmado):
+        if self.simular:
+            self.anotado.append(("seleccion", ""))
+            return Resultado(respuesta="En modo de prueba no leo la selección.")
+        try:
+            texto = lectura.seleccion()
+        except lectura.EnConsola:
+            return Resultado(error="En una consola no puedo leer lo marcado, porque Control más C "
+                                   "corta el programa. Cópialo tú y di: lee lo copiado.")
+        except OSError:
+            return Resultado(error="No pude leer lo marcado.")
+        if not texto or not texto.strip():
+            return Resultado(respuesta="No hay texto marcado.")
+        return Resultado(respuesta=texto)
 
     def accion_bateria(self, intencion, confirmado):
         from ctypes import wintypes
