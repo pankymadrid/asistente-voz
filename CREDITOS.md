@@ -7,7 +7,9 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 
 - **NVDA (NonVisual Desktop Access).** De NV Access Limited y colaboradores. GPL 2 o posterior.
   https://www.nvaccess.org — https://github.com/nvaccess/nvda
-  - Usamos nvdaControllerClient (LGPL 2.1) para hablar por NVDA.
+  - Usamos nvdaControllerClient (LGPL 2.1) para hablar por NVDA, en el asistente y en el instalador.
+  - Desde la versión 0.2.2, el instalador para Windows incluye el instalador oficial de NVDA 2026.3.2,
+    sin cambios, y lo ofrece cuando el computador no tiene lector de pantalla.
   - Tomamos como referencia sus comandos, su configuración y su inicio automático.
 - **Orca.** Proyecto GNOME; copyright de Sun Microsystems, Igalia S.L. y colaboradores. LGPL 2.1 o posterior.
   https://orca.gnome.org — https://gitlab.gnome.org/GNOME/orca
@@ -33,6 +35,13 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
   Ilari Liusvaara. Nuestra implementación en Python puro (asistente/ed25519.py) es GPL 2 o posterior.
 - **En la versión para Debian:** python-xlib (LGPL 2.1 o posterior), srt de Chris Down (MIT) y
   speech-dispatcher, del proyecto Brailcom y colaboradores (GPL 2 o posterior).
+- **En la carpeta para pendrive de Linux (desde 0.2.2):** el instalador habla con spd-say
+  (speech-dispatcher) o con eSpeak NG (GPL 3 o posterior), y pide la contraseña con pkexec, de
+  polkit (LGPL 2 o posterior). Para leer lo marcado usa xclip (GPL 2 o posterior) o xsel (tipo MIT).
+- **Voz de Windows (SAPI 5) y Narrador.** De Microsoft, parte de Windows: el instalador los usa,
+  no los incluye.
+- **JAWS.** De Freedom Scientific (Vispero): si está funcionando, el instalador habla por él con
+  su interfaz para programas. No se incluye.
 
 ## Sonidos
 

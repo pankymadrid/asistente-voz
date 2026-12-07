@@ -1,8 +1,10 @@
-# Arquitectura del asistente (versión 0.2.1)
+# Arquitectura del asistente (versión 0.2.2)
 
 La versión 0.2 es el **núcleo independiente** del camino 4 (híbrido) de informe-referencias.md.
 La 0.2.1 le suma el instalador, el primer inicio, el permiso con contraseña, las donaciones,
 el paquete para Debian y los pendientes de version-0.2.md (ver "Novedades de la versión 0.2.1").
+La 0.2.2 hace que el instalador hable desde el inicio, ofrece NVDA o el Narrador si no hay lector de pantalla,
+agrega la carpeta para pendrive de Linux y la lectura propia del asistente (ver "Novedades de la versión 0.2.2").
 El complemento pequeño de NVDA queda para la versión 0.3.
 Lo que manda sobre el comportamiento es version-0.2.md, más instalador-y-primer-inicio.md.
 
@@ -51,6 +53,8 @@ proyecto-asistente/
     microfono.py           punto de nivel, "Te escucho bien", Probar y tono
     colores.py             colores de las ventanas: sistema, normal, oscuro, alto contraste
     teclado_linux.py       tecla para hablar en Linux, con X11 (sin probar)
+    lectura.py             leer título, selección, lo copiado y dónde estoy (Windows y Linux)
+    lectores.py            saber si hay lector de pantalla; en Linux, activar Orca
   proyecto.ini             único lugar con las direcciones web (donaciones, plan empresarial)
   PRIVACIDAD.md            política de privacidad
   PERMISOS.txt             lo que puede hacer el asistente (se muestra en el instalador)
@@ -261,16 +265,16 @@ Se pide antes de dar permiso a las carpetas personales (una sola vez) y a cada c
 
 ### Instalador para Windows (empaquetar/)
 1. **Armar el programa:** PyInstaller arma `AsistenteVoz.exe` (sin consola) y `AsistenteVoz-texto.exe`, con Python incluido. Al lado van el modelo de Vosk, los sonidos, las licencias y los textos. Se excluyen los archivos ASIO y la clave privada.
-2. **Compilar el instalador:** Inno Setup crea `dist\AsistenteVoz-0.2.1-instalador.exe`. Sus pasos son los de instalador-y-primer-inicio.md, más la página de privacidad y el código opcional.
+2. **Compilar el instalador:** Inno Setup crea `dist\AsistenteVoz-0.2.2-instalador.exe`. Sus pasos son los de instalador-y-primer-inicio.md, más la página de privacidad y el código opcional.
 3. **Licencia y permisos:** se muestran en un cuadro de texto que NVDA lee, con su casilla de aceptación. Sin marcarla, "Siguiente" explica qué falta.
 4. **Dónde se instala:** por defecto en `%LOCALAPPDATA%\Programs\Asistente de voz`, sin permiso de administrador.
 5. **Desinstalador:** quita el inicio automático y pregunta si borrar `%APPDATA%\AsistenteVoz`.
 
-Comando: `.venv\Scripts\python.exe empaquetar\construir_windows.py`. Si no encuentra Inno Setup, arma solo el programa.
+Comando: `.venv\Scripts\python.exe empaquetar\construir_windows.py`. Si no encuentra Inno Setup, arma solo el programa. Desde 0.2.2 también deja NVDA en `construccion\nvda` (lo descarga de nvaccess.org si falta).
 
 ### Paquete para Debian 13 Trixie (empaquetar/construir_deb.py)
-- **Cómo se arma:** se arma desde Windows, en Python puro. Queda en `dist\asistente-voz_0.2.1-1_amd64.deb`.
-- **Cómo se instala:** `sudo apt install ./asistente-voz_0.2.1-1_amd64.deb`.
+- **Cómo se arma:** se arma desde Windows, en Python puro. Queda en `dist\asistente-voz_0.2.2-1_amd64.deb`.
+- **Cómo se instala:** `sudo apt install ./asistente-voz_0.2.2-1_amd64.deb`.
 - **Qué instala:**
   - el programa en `/opt/asistente-voz`, con vosk, sounddevice y srt en `vendor/`;
   - los comandos `asistente-voz` y `asistente-voz-texto`;
@@ -283,6 +287,39 @@ Comando: `.venv\Scripts\python.exe empaquetar\construir_windows.py`. Si no encue
   - leer el portapapeles, el título y la batería;
   - el dictado y el volumen. Esas órdenes siguen siendo solo de Windows.
 
+## Novedades de la versión 0.2.2
+
+### El instalador de Windows habla (empaquetar/instalador.iss)
+- **Desde que se abre:** usa la voz de Windows (SAPI 5) desde la sección [Code] de Inno Setup. Busca una voz en español; si no hay, usa la voz por defecto.
+- **Sin lector de pantalla:** lee cada página (qué es, qué casillas tiene y qué teclas apretar) y además lo que tiene el foco: botones, casillas (marcada o sin marcar), opciones y campos. Revisa el foco cada 150 ms con un temporizador.
+- **Con NVDA funcionando:** habla por NVDA con nvdaControllerClient.dll (32 bits, como el instalador), para no hablar con dos voces. Espera 0,7 segundos después de cambiar de página, para que NVDA lea primero el foco.
+- **Con JAWS:** habla por JAWS (FreedomSci.JawsApi). **Con el Narrador:** no habla encima; el Narrador ya lee el instalador.
+- **Teclas:** F5 repite lo último que dijo; F6 lee el texto completo de la página (licencia, permisos, privacidad o resumen); Control lo calla. Botón "Repetir (F5)" con Alt + R.
+- **Avisos:** cada mensaje (casilla sin marcar, salir, código no válido) también se dice, con las teclas para responder.
+- **Página "Este computador no tiene lector de pantalla":** aparece solo si no encuentra NVDA, JAWS ni el Narrador. Ofrece:
+  1. Instalar NVDA: abre el instalador oficial de NVDA que va dentro (70 MB). NVDA empieza a hablar solo, como copia temporal, y desde su ventana se puede instalar en el computador (eso sí pide permiso de administrador).
+  2. Activar el Narrador de Windows.
+  3. Seguir sin lector de pantalla: el instalador va leyendo.
+- **Orden de los archivos:** la pieza de NVDA y los textos van primero, para que el instalador se abra al tiro aunque use compresión sólida.
+
+### Linux: instalación desde pendrive (empaquetar/construir_deb.py)
+- Además del .deb, arma `dist\pendrive-linux` con:
+  - `instalar-asistente.desktop`: se abre con doble clic y lanza el script en una terminal.
+  - `instalar-asistente.sh`: habla desde el inicio con spd-say o espeak-ng (si Orca está funcionando, solo escribe: Orca lo lee). Ofrece activar Orca, explica cada paso, pide la contraseña con pkexec e instala el .deb con apt-get. Al final ofrece abrir el asistente. En cada pregunta: s y Enter para sí, Enter para no, r y Enter para repetir.
+  - `LEEME.txt`: los pasos y el comando de respaldo `sudo apt install ./asistente-voz_0.2.2-1_amd64.deb`.
+- El .deb recomienda orca y xclip (o xsel). speech-dispatcher va como dependencia obligatoria, porque sin él no hay voz.
+- **Primer inicio en Linux** (bandeja.py y lectores.py): si no hay lector de pantalla funcionando y Orca está instalado, el asistente lo dice en voz alta y ofrece activarlo, antes de mostrar cualquier otra ventana. Activarlo enciende Orca y deja la opción de GNOME y Cinnamon para las próximas sesiones.
+
+### Lectura propia del asistente (lectura.py)
+Para cuando no hay lector de pantalla. Usan la voz del asistente:
+- "lee el título": el título de la ventana activa.
+- "lee la selección": lo marcado. En Windows copia con Control + C y después deja el portapapeles como estaba (todos los formatos que se pueden copiar). En consolas no lo hace, porque ahí Control + C corta el programa. En Linux lee la selección primaria con xclip, xsel o wl-paste, sin tocar el portapapeles.
+- "lee lo copiado": el texto del portapapeles.
+- "dónde estoy": el programa (su nombre, como "Bloc de notas") y la ventana.
+
+### Qué no se pudo probar en la 0.2.2
+- Todo lo de Linux: el .deb, la carpeta para pendrive, la voz con spd-say, pkexec, Orca y la lectura con xclip.
+- La voz SAPI del instalador sin lector de pantalla, el modo con JAWS y el Narrador, y la instalación de NVDA desde el instalador: este equipo tiene NVDA funcionando.
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

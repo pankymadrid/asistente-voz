@@ -65,6 +65,19 @@ Dentro del .deb, en /opt/asistente-voz/vendor, van tres piezas que Debian no tra
 
 El paquete pide a Debian estas piezas, que no van dentro del .deb: python3-wxgtk4.0 (wxWindows Library Licence), python3-numpy (BSD), python3-cffi (MIT), python3-requests (Apache 2.0), python3-tqdm (MPL 2.0 y MIT), python3-xlib (LGPL 2.1 o posterior), libportaudio2 (MIT), speech-dispatcher (GPL 2 o posterior y LGPL), pkexec (LGPL 2 o posterior), xdg-user-dirs y xdg-utils (GPL y MIT), pulseaudio-utils o alsa-utils (LGPL y GPL). Recomienda Orca (LGPL 2.1 o posterior). Todas son compatibles con la GPL 3.
 
+### Nuevo en la versión 0.2.2: NVDA dentro del instalador y lectura en Linux
+
+Revisado el 6 de diciembre de 2026.
+
+| Pieza | Versión | Licencia | ¿Va dentro de lo que se distribuye? | Dónde lo verifiqué |
+|---|---|---|---|---|
+| NVDA (instalador oficial nvda_2026.3.2.exe, sin cambios) | 2026.3.2 | GPL 2 o posterior, con dos excepciones (complementos y archivos de Microsoft). Trae dentro piezas GPL 3, LGPL 3, BSD, MIT y Apache | Sí, dentro del instalador de Windows, que lo ofrece solo si no hay lector de pantalla. No se instala solo: la persona lo elige | copying.txt de NVDA (etiqueta release-2026.3.2 en github.com/nvaccess/nvda), copiado en licencias\NVDA-licencia-GPL-2-o-posterior.txt. Firma digital de NV Access Limited válida y SHA-1 igual al publicado por api.nvaccess.org |
+| nvdaControllerClient.dll de 32 bits | 2026.3.2 | LGPL 2.1 | Sí, dentro del instalador (el instalador es de 32 bits), para hablar por NVDA | license.txt de nvda_2026.3.2_controllerClient.zip |
+| xclip o xsel (Debian) | — | xclip: GPL 2 o posterior. xsel: tipo MIT | No: el paquete .deb solo los recomienda | Paquetes de Debian |
+| espeak-ng (Debian, si no hay spd-say) | — | GPL 3 o posterior | No: el instalador del pendrive lo usa si ya está | Paquete de Debian |
+
+**Obligaciones por incluir NVDA:** como se distribuye un programa GPL ya compilado, hay que dar acceso a su código fuente. Se cumple indicando dónde está: github.com/nvaccess/nvda, etiqueta release-2026.3.2, y ofreciendo entregar una copia si alguien la pide (anotado en licencias\LEEME.md). Además va su licencia completa, el instalador va sin cambios y no se usa la marca NVDA en el nombre del asistente.
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |
@@ -126,6 +139,7 @@ Es la misma licencia de NVDA. Funciona así:
     - Hay que mantener el aviso de copyright de Inno Setup.
     - El código fuente, incluidos los guiones de armado de la carpeta empaquetar, debe estar disponible donde se publique el instalador. La dirección va en proyecto.ini (codigo_fuente).
     - La clave privada de los códigos de agradecimiento no es código fuente: no se publica.
+    - Desde 0.2.2 el instalador de Windows lleva NVDA sin cambios. Su código fuente está en github.com/nvaccess/nvda (etiqueta release-2026.3.2). Si alguien pide una copia, hay que entregarla.
 10. **Voces.**
     - El asistente no incluye ni vende voces de propietario. Solo usa las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher, o las que la persona compró con su propia licencia, si esa licencia permite usarlas en otros programas.
     - Si más adelante se incluye Piper (GPL 3 o posterior, compatible con nuestra GPL 2 o posterior), cada voz tiene su propia licencia. Muchas son solo de uso no comercial, como la española "Sharvard". Solo se pueden incluir voces con licencia libre, anotadas en CREDITOS.md.
