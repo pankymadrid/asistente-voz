@@ -28,7 +28,7 @@ El resumen y la explicación están en LICENCIAS.md. Esto no es asesoría legal.
 | srt-MIT.txt | srt |
 | websockets-BSD-3.txt | websockets |
 | colorama-BSD.txt | colorama |
-| PyInstaller-GPL-2.0-con-excepcion.txt | PyInstaller: su "bootloader" va dentro de AsistenteVoz.exe. GPL 2 o posterior con excepción que permite distribuirlo con cualquier programa |
+| PyInstaller-GPL-2.0-con-excepcion.txt | PyInstaller: su "bootloader" va dentro de Kuruf.exe. GPL 2 o posterior con excepción que permite distribuirlo con cualquier programa |
 | InnoSetup-licencia.txt | Inno Setup, con el que está hecho el instalador para Windows |
 | numpy-BSD-3-y-otras.txt | numpy (lo instala wxPython). BSD-3-Clause, 0BSD, MIT, Zlib y CC0; incluye las licencias de las bibliotecas que trae dentro |
 

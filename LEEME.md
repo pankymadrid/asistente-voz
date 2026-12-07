@@ -1,27 +1,42 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible
 
-Asistente de voz en español (y desde la 0.2.4 también en inglés), pensado desde el principio para personas ciegas o con baja visión.
+Kuruf es un asistente de voz en español (y desde la 0.2.4 también en inglés), pensado desde el principio para personas ciegas o con baja visión.
 Funciona con NVDA en Windows y con Orca en Linux, solo con teclado y voz, y **sin enviar tu voz a internet**:
 la voz se convierte en texto dentro de tu computador, con Vosk.
 
-Versión actual: **0.2.4** (en pruebas).
+Versión actual: **0.2.5** (en pruebas).
+
+## El nombre: Kuruf (provisorio)
+
+Desde la versión 0.2.5 el asistente se llama **Kuruf** (se escribe K-u-r-u-f, sin diéresis). Viene del
+mapudungun, la lengua del pueblo mapuche: **"kürüf"** significa "viento", y **"kürüf ñi zugun"** es "la voz
+o el habla del viento". Antes se llamaba "Asistente de voz".
+
+**Es un nombre provisorio.** Por respeto: el nombre viene de la lengua mapuche y **se consultará con
+organizaciones mapuche antes de usarlo como nombre definitivo**. Si la consulta no lo aprueba, se cambiará.
+
+Si le preguntas "cómo te llamas" o "quién eres", responde: "Me llamo Kuruf, que viene de kürüf, viento en
+mapudungun, la lengua mapuche. Es un nombre provisorio."
 
 ## Cómo se usa
 
 - **Para hablar:** doble toque en Control derecho, manteniéndolo apretado en el segundo toque. Suena un
-  chasquido y el asistente escucha mientras la tecla esté apretada.
-- **Un toque** en Control derecho calla al asistente.
+  chasquido y Kuruf escucha mientras la tecla esté apretada.
+- **Un toque** en Control derecho calla a Kuruf.
 - **Atajos con Control derecho** (se pueden cambiar en la configuración):
   - F11: dice el programa y el nombre de la ventana (por ejemplo "Brave: Gmail").
   - F12: abre una consola para escribir órdenes.
   - Insert (o Bloq Mayús, si NVDA usa Insert): abre la configuración.
   - R: lee recomendaciones y órdenes.
   - Escape: cancela lo que esté esperando o pregunta si quieres cerrar.
+  - Shift + Q: cierra Kuruf.
   - T: abre el tutorial con los comandos básicos.
 - Di **"ayuda"** para escuchar las órdenes, o **"tutorial"** para el tutorial.
-- El **tutorial** se abre al instalar y cada vez que arranca el asistente, hasta que marques
+- El **tutorial** se abre al instalar y cada vez que arranca Kuruf, hasta que marques
   "No volver a mostrar este tutorial al iniciar".
 - **Idioma:** español o inglés. Se elige al instalar (o en la configuración, "Idioma / Language").
+- **Ícono:** una letra K. Junto al reloj se ve blanca con el tema oscuro o el alto contraste de Windows, y negra
+  con el tema claro; cambia sola si cambias el tema.
 
 ## Qué puede hacer
 
@@ -38,13 +53,17 @@ calendarios (Google Calendar, Outlook, iCloud y CalDAV).
 
 ## Instalar
 
-- **Windows:** descarga el instalador `AsistenteVoz-0.2.4-instalador.exe` y ábrelo con doble clic. El instalador
-  habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
+- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.5-instalador.exe` y ábrelo con doble clic.
+  Es un solo archivo que lo trae todo (programa, Python, reconocimiento de voz, sonidos y NVDA); no hace falta
+  instalar nada antes. El instalador habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
   "Más información" y luego "Ejecutar de todas formas".
-- **Windows portable (pendrive):** descomprime `AsistenteVoz-0.2.4-portable.zip` en el pendrive y abre
-  `AsistenteVoz.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
+  Si ya tenías el "Asistente de voz" (0.2.4 o anterior), el instalador lo actualiza: no quedan dos programas,
+  y la primera vez Kuruf copia tu configuración desde `%APPDATA%\AsistenteVoz` a `%APPDATA%\Kuruf` (la carpeta
+  vieja no se borra: puedes borrarla a mano).- **Windows portable (pendrive):** descomprime `Kuruf-0.2.5-portable.zip` en el pendrive y abre
+  `Kuruf.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
   borra la carpeta.
-- **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete .deb.
+- **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete
+  `kuruf_0.2.5-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
 
 ## Probar desde el código
 
@@ -67,6 +86,7 @@ Para probar sin micrófono: `iniciar-modo-texto.bat`. Pruebas automáticas:
 - PRIVACIDAD.md: qué datos usa y dónde quedan (casi todo queda en tu equipo).
 - PERMISOS.txt: qué puede hacer en tu computador.
 - LICENCIAS.md y CREDITOS.md: licencias y agradecimientos.
+- version-0.2.5.md: lo nuevo de esta versión.
 
 ## Licencia
 

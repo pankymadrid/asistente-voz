@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Confirmar con la contraseña del equipo antes de dar permiso a una carpeta.
@@ -34,7 +34,7 @@ INCORRECTA = "incorrecta"
 SIN_CONTRASENA = "sin_contrasena"
 NO_DISPONIBLE = "no_disponible"
 
-TITULO = "Asistente de voz: confirma que eres tú"
+TITULO = "Kuruf: confirma que eres tú"
 
 ERROR_CANCELLED = 1223
 ERROR_LOGON_FAILURE = 1326
@@ -194,7 +194,7 @@ def _confirmar_windows(motivo, hwnd_padre):
     CREDUI_INFOW, credui, advapi = _api()
     info = CREDUI_INFOW(ctypes.sizeof(CREDUI_INFOW), hwnd_padre,
                         f"{motivo}\nEscribe la contraseña de tu cuenta de Windows. "
-                        "El asistente no la guarda: la revisa Windows.", TITULO, None)
+                        "Kuruf no la guarda: la revisa Windows.", TITULO, None)
     paquete = wintypes.ULONG(0)
     salida = ctypes.c_void_p()
     tamano = wintypes.ULONG(0)

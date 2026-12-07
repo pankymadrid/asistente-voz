@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Arranque del asistente.
@@ -6,7 +6,7 @@
   pythonw iniciar.pyw              modo normal: segundo plano, sin consola.
   python -m asistente --texto      modo texto: se escriben las órdenes (para probar).
   python -m asistente --texto --mostrar   además muestra en pantalla lo que dice.
-  AsistenteVoz.exe --tutorial      abre el tutorial al iniciar (lo usa el instalador).
+  Kuruf.exe --tutorial             abre el tutorial al iniciar (lo usa el instalador).
   python -m asistente --texto --idioma en  modo texto en inglés (para probar).
 """
 
@@ -27,7 +27,7 @@ from .voz import Voz
 
 log = logging.getLogger("asistente")
 
-NOMBRE_MUTEX = "Local\\AsistenteVozAccesible"
+NOMBRE_MUTEX = "Local\\Kuruf"
 PALABRAS_CONFIRMAR = {"ok", "si", "sí", "confirmar", "enter"}
 PALABRAS_CANCELAR = {"cancelar", "escape", "no"}
 
@@ -77,7 +77,7 @@ class VozVisible(Voz):
     """Voz que además escribe en pantalla lo que dice (modo --mostrar)."""
 
     def decir(self, texto, recordar=True):
-        print(f"ASISTENTE: {texto}", flush=True)
+        print(f"KURUF: {texto}", flush=True)
         super().decir(texto, recordar)
 
 
@@ -120,8 +120,15 @@ def main(argv=None):
 
         sys.exit(0 if leer_codigo(args.verificar_codigo) else 2)
 
+    migrados = None
+    try:
+        migrados = cfg.migrar_datos_viejos()  # 0.2.5: de %APPDATA%\\AsistenteVoz a %APPDATA%\\Kuruf
+    except OSError:
+        pass  # se anota en el registro más abajo, cuando ya existe
     preparar_registro()
     log.info("---- inicio %s %s ----", NOMBRE, VERSION)
+    if migrados is not None:
+        log.info("Copiados %s archivos desde %s (no se borró)", migrados, cfg.carpeta_datos_vieja())
     config = Configuracion()
     primera_vez_portable = cfg.es_portable() and not config.archivo.exists()
     leer_idioma_instalador(config)
@@ -145,8 +152,10 @@ def main(argv=None):
     else:
         try:
             # En la versión portable no se toca el registro del computador prestado.
-            if config.get("general", "iniciar_al_encender") and not cfg.es_portable():
-                inicio_automatico.aplicar(True)  # deja la ruta al día
+            if not cfg.es_portable():
+                inicio_automatico.quitar_viejo()  # 0.2.5: sin la entrada vieja AsistenteVozAccesible
+                if config.get("general", "iniciar_al_encender"):
+                    inicio_automatico.aplicar(True)  # deja la ruta al día
         except OSError:
             log.exception("No se pudo revisar el inicio automático")
         from .bandeja import AppAsistente

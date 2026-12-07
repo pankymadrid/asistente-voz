@@ -1,4 +1,4 @@
-﻿; Asistente de voz accesible
+﻿; Kuruf, asistente de voz accesible (nombre provisorio desde 0.2.5)
 ; Copyright (C) 2026 Punky y colaboradores
 ; Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 ;
@@ -20,7 +20,7 @@
 ; antes de que corra el código, así que no se puede hacer hablar). Si se elige
 ; English, el instalador se vuelve a abrir con /LANG=en. Todos los textos propios
 ; están en [CustomMessages], con es. y en. El idioma elegido queda en
-; %APPDATA%\AsistenteVoz\idioma.txt; el asistente lo lee al iniciar y lo borra.
+; %APPDATA%\Kuruf\idioma.txt; Kuruf lo lee al iniciar y lo borra.
 ;
 ; Pasos, en este orden:
 ;   0. Idioma: Español o English (versión 0.2.4).
@@ -35,10 +35,10 @@
 ;   8. Accesos directos: escritorio y menú Inicio, y cómo anclar a la barra de tareas.
 ;   9. Tipo de instalación (versión 0.2.3): liviana (recomendada; el diccionario busca en
 ;      internet) o completa (diccionario sin internet, que se prepara después desde la
-;      configuración). La elección queda en %APPDATA%\AsistenteVoz\instalacion.txt.
+;      configuración). La elección queda en %APPDATA%\Kuruf\instalacion.txt.
 ;  10. Código de agradecimiento (opcional).
 ;  11. Instalación.
-;  12. Pantalla final: "Hacer un donativo" y "Abrir el asistente y el tutorial ahora".
+;  12. Pantalla final: "Hacer un donativo" y "Abrir Kuruf y el tutorial ahora".
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -47,7 +47,7 @@
   #define UrlDonaciones ""
 #endif
 #ifndef Fuente
-  #define Fuente "..\construccion\dist\AsistenteVoz"
+  #define Fuente "..\construccion\dist\Kuruf"
 #endif
 #ifndef Textos
   #define Textos "..\construccion\textos"
@@ -61,14 +61,17 @@
 
 [Setup]
 AppId={{B8E2C9A4-5D0F-4A7E-9C1B-3F6A2D8E7C10}
-AppName=Asistente de voz
+AppName=Kuruf
 AppVersion={#AppVersion}
-AppVerName=Asistente de voz {#AppVersion}
-AppPublisher=Proyecto Asistente de voz
+AppVerName=Kuruf {#AppVersion}
+AppPublisher=Proyecto Kuruf
 AppCopyright=Copyright (C) 2026 Punky y colaboradores. GPL 2 o posterior.
 ; Por defecto en la carpeta de programas del usuario: no pide permiso de administrador.
 PrivilegesRequired=lowest
-DefaultDirName={autopf}\Asistente de voz
+; 0.2.5: mismo AppId que antes, así que instalar Kuruf encima de la versión anterior la
+; actualiza (y usa la misma carpeta, con UsePreviousAppDir) en vez de dejar dos programas.
+DefaultDirName={autopf}\Kuruf
+UsePreviousAppDir=yes
 DisableWelcomePage=no
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -79,16 +82,17 @@ WizardStyle=modern
 ShowLanguageDialog=no
 LanguageDetectionMethod=none
 OutputDir={#Salida}
-OutputBaseFilename=AsistenteVoz-{#AppVersion}-instalador
-SetupIconFile=asistente.ico
-UninstallDisplayIcon={app}\AsistenteVoz.exe
-UninstallDisplayName=Asistente de voz
-Compression=lzma2/max
+OutputBaseFilename=Kuruf-{#AppVersion}-instalador
+SetupIconFile=..\iconos\kuruf.ico
+UninstallDisplayIcon={app}\Kuruf.exe
+UninstallDisplayName=Kuruf
+; 0.2.5: compresión más fuerte (antes lzma2/max).
+Compression=lzma2/ultra64
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; Si el asistente está abierto, el instalador y el desinstalador lo avisan.
-AppMutex=Local\AsistenteVozAccesible
+; Si Kuruf (o la versión anterior, Asistente de voz) está abierto, el instalador y el desinstalador lo avisan.
+AppMutex=Local\Kuruf,Local\AsistenteVozAccesible
 CloseApplications=yes
 
 [Languages]
@@ -112,17 +116,25 @@ Source: "{#NvdaDir}\{#NvdaExe}"; Flags: dontcopy nocompression
 #endif
 Source: "{#Fuente}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[InstallDelete]
+; 0.2.5: al actualizar desde "Asistente de voz" se quitan el programa viejo y sus accesos directos,
+; que apuntarían a un archivo que ya no se usa. Los datos personales no se tocan.
+Type: files; Name: "{app}\AsistenteVoz.exe"
+Type: files; Name: "{app}\AsistenteVoz-texto.exe"
+Type: files; Name: "{autodesktop}\Asistente de voz.lnk"
+Type: files; Name: "{autoprograms}\Asistente de voz.lnk"
+
 [Icons]
-Name: "{autodesktop}\Asistente de voz"; Filename: "{app}\AsistenteVoz.exe"; Tasks: escritorio
-Name: "{autoprograms}\Asistente de voz"; Filename: "{app}\AsistenteVoz.exe"; Tasks: menuinicio
+Name: "{autodesktop}\Kuruf"; Filename: "{app}\Kuruf.exe"; Comment: "Kuruf, asistente de voz accesible"; Tasks: escritorio
+Name: "{autoprograms}\Kuruf"; Filename: "{app}\Kuruf.exe"; Comment: "Kuruf, asistente de voz accesible"; Tasks: menuinicio
 
 [Run]
-; 0.2.4: la casilla final abre el asistente y el tutorial.
-Filename: "{app}\AsistenteVoz.exe"; Parameters: "--tutorial"; Description: "{cm:AbrirTutorial}"; Flags: postinstall nowait skipifsilent
+; 0.2.4: la casilla final abre Kuruf y el tutorial.
+Filename: "{app}\Kuruf.exe"; Parameters: "--tutorial"; Description: "{cm:AbrirTutorial}"; Flags: postinstall nowait skipifsilent
 
 [Messages]
-es.FinishedLabel=El asistente quedó instalado.%n%nPara anclarlo a la barra de tareas (Windows no deja que los programas lo hagan solos): abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".%n%nEl asistente es gratuito y libre. Si quieres apoyarlo, usa el botón "Hacer un donativo".
-en.FinishedLabel=The assistant is installed.%n%nTo pin it to the taskbar (Windows does not let programs do it themselves): open the Start menu, type Asistente de voz, press the Applications key and choose "Pin to taskbar".%n%nThe assistant is free software. If you want to support it, use the "Make a donation" button.
+es.FinishedLabel=Kuruf quedó instalado.%n%nPara anclarlo a la barra de tareas (Windows no deja que los programas lo hagan solos): abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".%n%nKuruf es gratuito y libre. Si quieres apoyarlo, usa el botón "Hacer un donativo".
+en.FinishedLabel=Kuruf is installed.%n%nTo pin it to the taskbar (Windows does not let programs do it themselves): open the Start menu, type Kuruf, press the Applications key and choose "Pin to taskbar".%n%nKuruf is free software. If you want to support it, use the "Make a donation" button.
 
 [CustomMessages]
 ; ---- Ventana de idioma: igual en los dos idiomas, porque todavía no se eligió.
@@ -141,10 +153,10 @@ es.TareaEscritorio=Crear un ícono en el &escritorio
 en.TareaEscritorio=Create a &desktop icon
 es.TareaMenuInicio=Crear un ícono en el menú &Inicio
 en.TareaMenuInicio=Create a &Start menu icon
-es.AbrirTutorial=Abrir el asistente y el tutorial ahora
-en.AbrirTutorial=Open the assistant and the tutorial now
-es.TextoAnclar=Windows 10 no deja que los programas se anclen solos a la barra de tareas. Para anclarlo a mano: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".
-en.TextoAnclar=Windows 10 does not let programs pin themselves to the taskbar. To pin it by hand: open the Start menu, type Asistente de voz, press the Applications key and choose "Pin to taskbar".
+es.AbrirTutorial=Abrir Kuruf y el tutorial ahora
+en.AbrirTutorial=Open Kuruf and the tutorial now
+es.TextoAnclar=Windows 10 no deja que los programas se anclen solos a la barra de tareas. Para anclarlo a mano: abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".
+en.TextoAnclar=Windows 10 does not let programs pin themselves to the taskbar. To pin it by hand: open the Start menu, type Kuruf, press the Applications key and choose "Pin to taskbar".
 es.NadaDicho=Todavía no he dicho nada.
 en.NadaDicho=I haven't said anything yet.
 es.TeclasSiNo=Aprieta Alt más S para sí, o Alt más N para no.
@@ -155,21 +167,21 @@ es.Marcada=marcada
 en.Marcada=checked
 es.SinMarcar=sin marcar
 en.SinMarcar=not checked
-es.Abriendo=Abriendo el instalador del Asistente de voz.
-en.Abriendo=Opening the Voice assistant installer.
+es.Abriendo=Abriendo el instalador de Kuruf.
+en.Abriendo=Opening the Kuruf installer.
 ; ---- Lo que se dice en cada página (%1 y %2 los completa el instalador).
-es.HablaBienvenida=Bienvenida al instalador del Asistente de voz, versión %1. Este instalador habla. Teclas: F5 repite lo último que dije, F6 lee todo el texto de la página, Control me calla y Tab recorre las opciones. Para seguir, aprieta Alt más S, el botón Siguiente. Para salir, aprieta Escape.
-en.HablaBienvenida=Welcome to the Voice assistant installer, version %1. This installer talks. Keys: F5 repeats the last thing I said, F6 reads the whole page, Control silences me and Tab moves through the options. To continue, press Alt plus N, the Next button. To exit, press Escape.
+es.HablaBienvenida=Bienvenida al instalador de Kuruf, el asistente de voz accesible, versión %1. Este instalador habla. Teclas: F5 repite lo último que dije, F6 lee todo el texto de la página, Control me calla y Tab recorre las opciones. Para seguir, aprieta Alt más S, el botón Siguiente. Para salir, aprieta Escape.
+en.HablaBienvenida=Welcome to the installer of Kuruf, the accessible voice assistant, version %1. This installer talks. Keys: F5 repeats the last thing I said, F6 reads the whole page, Control silences me and Tab moves through the options. To continue, press Alt plus N, the Next button. To exit, press Escape.
 es.HablaSinLector=Este computador no tiene lector de pantalla funcionando. Un lector de pantalla lee en voz alta todo lo que pasa en Windows. Hay tres opciones; elige con las flechas arriba y abajo. Uno: instalar NVDA, gratuito y libre; es la opción recomendada y ya está elegida. Dos: activar el Narrador de Windows ahora. Tres: seguir sin lector de pantalla; yo te iré leyendo cada paso. Después aprieta Alt más S, Siguiente.
 en.HablaSinLector=This computer has no screen reader running. A screen reader reads aloud everything that happens in Windows. There are three options; choose with the up and down arrows. One: install NVDA, free software; it is the recommended option and it is already chosen. Two: turn on Windows Narrator now. Three: continue without a screen reader; I will read each step to you. Then press Alt plus N, Next.
-es.HablaLicencia=Licencia. El asistente es software libre, con la licencia GPL 2 o posterior. Para escuchar la licencia completa, aprieta F6; dura varios minutos. Para seguir, marca la casilla Acepto la licencia con Alt más A, y luego aprieta Alt más S.
-en.HablaLicencia=License. The assistant is free software, under the GPL 2 or later license. To hear the whole license, press F6; it takes several minutes. To continue, check the box I accept the license with Alt plus A, and then press Alt plus N.
-es.HablaPermisos=Permisos: lo que el asistente puede hacer en tu computador. Para escucharlo completo, aprieta F6. Para seguir, marca la casilla Acepto los permisos con Alt más P, y luego aprieta Alt más S.
-en.HablaPermisos=Permissions: what the assistant can do on your computer. The text is in Spanish. To hear it all, press F6. To continue, check the box I accept the permissions with Alt plus P, and then press Alt plus N.
-es.HablaPrivacidad=Privacidad: qué datos usa el asistente y dónde quedan. No hay que aceptar nada. Para escucharla completa, aprieta F6. Para seguir, Alt más S.
-en.HablaPrivacidad=Privacy: what data the assistant uses and where it stays. The text is in Spanish. You do not have to accept anything. To hear it all, press F6. To continue, Alt plus N.
-es.HablaCopia=Guardar una copia. Este paso es opcional. El botón Guardar una copia en Documentos, con Alt más G, guarda la licencia, los permisos y la privacidad en Documentos, carpeta Asistente de voz. Para seguir, Alt más S.
-en.HablaCopia=Save a copy. This step is optional. The button Save a copy in Documents, with Alt plus S, saves the license, the permissions and the privacy policy in Documents, folder Asistente de voz. To continue, Alt plus N.
+es.HablaLicencia=Licencia. Kuruf es software libre, con la licencia GPL 2 o posterior. Para escuchar la licencia completa, aprieta F6; dura varios minutos. Para seguir, marca la casilla Acepto la licencia con Alt más A, y luego aprieta Alt más S.
+en.HablaLicencia=License. Kuruf is free software, under the GPL 2 or later license. To hear the whole license, press F6; it takes several minutes. To continue, check the box I accept the license with Alt plus A, and then press Alt plus N.
+es.HablaPermisos=Permisos: lo que Kuruf puede hacer en tu computador. Para escucharlo completo, aprieta F6. Para seguir, marca la casilla Acepto los permisos con Alt más P, y luego aprieta Alt más S.
+en.HablaPermisos=Permissions: what Kuruf can do on your computer. The text is in Spanish. To hear it all, press F6. To continue, check the box I accept the permissions with Alt plus P, and then press Alt plus N.
+es.HablaPrivacidad=Privacidad: qué datos usa Kuruf y dónde quedan. No hay que aceptar nada. Para escucharla completa, aprieta F6. Para seguir, Alt más S.
+en.HablaPrivacidad=Privacy: what data Kuruf uses and where it stays. The text is in Spanish. You do not have to accept anything. To hear it all, press F6. To continue, Alt plus N.
+es.HablaCopia=Guardar una copia. Este paso es opcional. El botón Guardar una copia en Documentos, con Alt más G, guarda la licencia, los permisos y la privacidad en Documentos, carpeta Kuruf. Para seguir, Alt más S.
+en.HablaCopia=Save a copy. This step is optional. The button Save a copy in Documents, with Alt plus S, saves the license, the permissions and the privacy policy in Documents, folder Kuruf. To continue, Alt plus N.
 es.HablaCarpeta=Carpeta de instalación: %1. Aquí no se pide permiso de administrador. Lo normal es dejarla así y apretar Alt más S. Para elegir otra, Alt más E, Examinar.
 en.HablaCarpeta=Installation folder: %1. No administrator permission is needed here. Usually you leave it as it is and press Alt plus N. To choose another one, Alt plus R, Browse.
 es.HablaAccesos=Accesos directos. Hay dos casillas: %1Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. %2 Para seguir, Alt más S.
@@ -188,8 +200,8 @@ es.HablaPreparando=Preparando la instalación.
 en.HablaPreparando=Preparing the installation.
 es.HablaInstalando=Instalando. Espera un momento; te aviso cuando termine.
 en.HablaInstalando=Installing. Wait a moment; I will tell you when it is done.
-es.HablaFinal=Listo: el asistente quedó instalado. La casilla Abrir el asistente y el tutorial ahora está %1. El tutorial te enseña los comandos básicos. Para anclarlo a la barra de tareas: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige Anclar a la barra de tareas. Si quieres apoyar el proyecto, el botón Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.
-en.HablaFinal=Done: the assistant is installed. The box Open the assistant and the tutorial now is %1. The tutorial teaches you the basic commands. To pin it to the taskbar: open the Start menu, type Asistente de voz, press the Applications key and choose Pin to taskbar. If you want to support the project, the Make a donation button is at Alt plus D. To finish, press Enter, Finish.
+es.HablaFinal=Listo: Kuruf quedó instalado. La casilla Abrir Kuruf y el tutorial ahora está %1. El tutorial te enseña los comandos básicos. Para anclarlo a la barra de tareas: abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige Anclar a la barra de tareas. Si quieres apoyar el proyecto, el botón Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.
+en.HablaFinal=Done: Kuruf is installed. The box Open Kuruf and the tutorial now is %1. The tutorial teaches you the basic commands. To pin it to the taskbar: open the Start menu, type Kuruf, press the Applications key and choose Pin to taskbar. If you want to support the project, the Make a donation button is at Alt plus D. To finish, press Enter, Finish.
 ; ---- Lo que tiene el foco (sin lector de pantalla).
 es.FocoCasilla=%1, casilla %2. Se marca con la barra espaciadora.
 en.FocoCasilla=%1, check box %2. Check it with the space bar.
@@ -228,34 +240,34 @@ es.ActivarNarrador=Voy a activar el Narrador de Windows. Desde ahora te leerá �
 en.ActivarNarrador=I am going to turn on Windows Narrator. From now on it will read to you. To turn it off later, press Control plus Windows plus Enter.
 es.NoNarrador=No pude activar el Narrador. Puedes activarlo con Control más Windows más Enter.
 en.NoNarrador=I could not turn on Narrator. You can turn it on with Control plus Windows plus Enter.
-es.CopiaGuardada=Guardé la licencia, los permisos y la política de privacidad en Documentos, carpeta "Asistente de voz".
-en.CopiaGuardada=I saved the license, the permissions and the privacy policy in Documents, folder "Asistente de voz".
+es.CopiaGuardada=Guardé la licencia, los permisos y la política de privacidad en Documentos, carpeta "Kuruf".
+en.CopiaGuardada=I saved the license, the permissions and the privacy policy in Documents, folder "Kuruf".
 es.CopiaError=No pude guardar la copia en %1.
 en.CopiaError=I could not save the copy in %1.
-es.SinDonaciones=La página de donaciones todavía no está lista. Gracias por querer ayudar: puedes donar más adelante desde la configuración del asistente.
-en.SinDonaciones=The donations page is not ready yet. Thank you for wanting to help: you can donate later from the assistant's settings.
+es.SinDonaciones=La página de donaciones todavía no está lista. Gracias por querer ayudar: puedes donar más adelante desde la configuración de Kuruf.
+en.SinDonaciones=The donations page is not ready yet. Thank you for wanting to help: you can donate later from Kuruf's settings.
 es.LicenciaTitulo=Licencia
 en.LicenciaTitulo=License
-es.LicenciaDescripcion=El asistente es software libre, con la licencia GPL 2 o posterior. Léela y marca la casilla para seguir.
-en.LicenciaDescripcion=The assistant is free software, under the GPL 2 or later license. Read it and check the box to continue.
+es.LicenciaDescripcion=Kuruf es software libre, con la licencia GPL 2 o posterior. Léela y marca la casilla para seguir.
+en.LicenciaDescripcion=Kuruf is free software, under the GPL 2 or later license. Read it and check the box to continue.
 es.AceptoLicencia=&Acepto la licencia
 en.AceptoLicencia=I &accept the license
 es.PermisosTitulo=Permisos
 en.PermisosTitulo=Permissions
-es.PermisosDescripcion=Lo que el asistente puede hacer en tu computador. Léelo y marca la casilla para seguir.
-en.PermisosDescripcion=What the assistant can do on your computer (text in Spanish). Read it and check the box to continue.
+es.PermisosDescripcion=Lo que Kuruf puede hacer en tu computador. Léelo y marca la casilla para seguir.
+en.PermisosDescripcion=What Kuruf can do on your computer (text in Spanish). Read it and check the box to continue.
 es.AceptoPermisos=Acepto los &permisos
 en.AceptoPermisos=I accept the &permissions
 es.PrivacidadTitulo=Privacidad
 en.PrivacidadTitulo=Privacy
-es.PrivacidadDescripcion=Qué datos usa el asistente y dónde quedan. No hay que aceptar nada aquí.
-en.PrivacidadDescripcion=What data the assistant uses and where it stays (text in Spanish). You do not have to accept anything here.
+es.PrivacidadDescripcion=Qué datos usa Kuruf y dónde quedan. No hay que aceptar nada aquí.
+en.PrivacidadDescripcion=What data Kuruf uses and where it stays (text in Spanish). You do not have to accept anything here.
 es.CopiaTitulo=Guardar una copia
 en.CopiaTitulo=Save a copy
 es.CopiaDescripcion=Puedes guardar una copia de la licencia, los permisos y la privacidad. Este paso es opcional.
 en.CopiaDescripcion=You can save a copy of the license, the permissions and the privacy policy. This step is optional.
-es.CopiaTexto=El botón guarda los tres textos en Documentos, carpeta "Asistente de voz". Además, quedan instalados en la carpeta del programa.
-en.CopiaTexto=The button saves the three texts in Documents, folder "Asistente de voz". They are also installed in the program folder.
+es.CopiaTexto=El botón guarda los tres textos en Documentos, carpeta "Kuruf". Además, quedan instalados en la carpeta del programa.
+en.CopiaTexto=The button saves the three texts in Documents, folder "Kuruf". They are also installed in the program folder.
 es.CopiaBoton=&Guardar una copia en Documentos
 en.CopiaBoton=&Save a copy in Documents
 es.TipoTitulo=Tipo de instalación
@@ -272,8 +284,8 @@ es.CodigoTitulo=Código de agradecimiento (opcional)
 en.CodigoTitulo=Thank-you code (optional)
 es.CodigoDescripcion=Si donaste o pagaste al descargar, escribe o pega tu código y no te volveremos a pedir donaciones.
 en.CodigoDescripcion=If you donated or paid when downloading, type or paste your code and we will not ask you for donations again.
-es.CodigoTexto=Si no tienes código, deja el campo vacío y aprieta Siguiente. Se revisa sin internet. También puedes ingresarlo después en la configuración del asistente.
-en.CodigoTexto=If you have no code, leave the field empty and press Next. It is checked without internet. You can also enter it later in the assistant's settings.
+es.CodigoTexto=Si no tienes código, deja el campo vacío y aprieta Siguiente. Se revisa sin internet. También puedes ingresarlo después en la configuración de Kuruf.
+en.CodigoTexto=If you have no code, leave the field empty and press Next. It is checked without internet. You can also enter it later in Kuruf's settings.
 es.CodigoCampo=&Código de agradecimiento:
 en.CodigoCampo=Thank-you &code:
 es.BotonDonar=Hacer un &donativo
@@ -286,13 +298,13 @@ es.FaltaLicencia=Para seguir, marca la casilla "Acepto la licencia" (con Alt má
 en.FaltaLicencia=To continue, check the box "I accept the license" (with Alt plus A or the space bar).
 es.FaltaPermisos=Para seguir, marca la casilla "Acepto los permisos" (con Alt más P o la barra espaciadora).
 en.FaltaPermisos=To continue, check the box "I accept the permissions" (with Alt plus P or the space bar).
-es.Salir=¿Quieres salir de la instalación? El asistente no quedará instalado.
-en.Salir=Do you want to exit the installation? The assistant will not be installed.
-es.CodigoMalo=El código de agradecimiento no es válido. El asistente quedó instalado igual; puedes ingresar el código después en la configuración, en "Donaciones y registro voluntario".
-en.CodigoMalo=The thank-you code is not valid. The assistant was installed anyway; you can enter the code later in the settings, in "Donations and voluntary registration".
+es.Salir=¿Quieres salir de la instalación? Kuruf no quedará instalado.
+en.Salir=Do you want to exit the installation? Kuruf will not be installed.
+es.CodigoMalo=El código de agradecimiento no es válido. Kuruf quedó instalado igual; puedes ingresar el código después en la configuración, en "Donaciones y registro voluntario".
+en.CodigoMalo=The thank-you code is not valid. Kuruf was installed anyway; you can enter the code later in the settings, in "Donations and voluntary registration".
 ; ---- Desinstalar.
-es.BorrarDatos=¿Quieres borrar también tus datos personales guardados? Son la configuración, tu nombre y el registro de donante, si los diste. Si eliges No, quedan guardados por si vuelves a instalar el asistente.
-en.BorrarDatos=Do you also want to delete your saved personal data? It is the settings, your name and the donor registration, if you gave them. If you choose No, they are kept in case you install the assistant again.
+es.BorrarDatos=¿Quieres borrar también tus datos personales guardados? Son la configuración, tu nombre y el registro de donante, si los diste. Si eliges No, quedan guardados por si vuelves a instalar Kuruf.
+en.BorrarDatos=Do you also want to delete your saved personal data? It is the settings, your name and the donor registration, if you gave them. If you choose No, they are kept in case you install Kuruf again.
 
 [Code]
 const
@@ -908,13 +920,13 @@ var
   Carpeta: String;
   Ok: Boolean;
 begin
-  Carpeta := ExpandConstant('{userdocs}\Asistente de voz');
+  Carpeta := ExpandConstant('{userdocs}\Kuruf');
   ForceDirectories(Carpeta);
   ExtractTemporaryFile('licencia.txt');
   ExtractTemporaryFile('permisos.txt');
   ExtractTemporaryFile('privacidad.txt');
   Ok := CopyFile(ExpandConstant('{tmp}\licencia.txt'), Carpeta + '\Licencia GPL 2 o posterior.txt', False);
-  Ok := CopyFile(ExpandConstant('{tmp}\permisos.txt'), Carpeta + '\Permisos del asistente.txt', False) and Ok;
+  Ok := CopyFile(ExpandConstant('{tmp}\permisos.txt'), Carpeta + '\Permisos de Kuruf.txt', False) and Ok;
   Ok := CopyFile(ExpandConstant('{tmp}\privacidad.txt'), Carpeta + '\Politica de privacidad.txt', False) and Ok;
   if Ok then
     Avisar(Msg('CopiaGuardada'), mbInformation, MB_OK)
@@ -1085,23 +1097,36 @@ var
 begin
   if CurStep <> ssPostInstall then
     exit;
-  { Tipo de instalación: el asistente lo lee al iniciar y borra el archivo. }
-  Archivo := ExpandConstant('{userappdata}\AsistenteVoz\instalacion.txt');
+  { 0.2.5: el inicio automático pasa del nombre viejo (AsistenteVozAccesible) al nuevo
+    (Kuruf), apuntando a Kuruf.exe, sin dejar la entrada vieja repetida. }
+  if RegValueExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
+       'AsistenteVozAccesible') then
+  begin
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
+      'AsistenteVozAccesible');
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
+      'Kuruf', '"' + ExpandConstant('{app}\Kuruf.exe') + '"');
+  end
+  else if RegValueExists(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Kuruf') then
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
+      'Kuruf', '"' + ExpandConstant('{app}\Kuruf.exe') + '"');
+  { Tipo de instalación: Kuruf lo lee al iniciar y borra el archivo. }
+  Archivo := ExpandConstant('{userappdata}\Kuruf\instalacion.txt');
   ForceDirectories(ExtractFileDir(Archivo));
   if OpcionCompleta.Checked then
     SaveStringToFile(Archivo, 'completa', False)
   else
     SaveStringToFile(Archivo, 'liviana', False);
-  { 0.2.4: el idioma elegido ("es" o "en"); el asistente lo pasa a config.ini y borra el archivo. }
-  SaveStringToFile(ExpandConstant('{userappdata}\AsistenteVoz\idioma.txt'), ActiveLanguage, False);
+  { 0.2.4: el idioma elegido ("es" o "en"); Kuruf lo pasa a config.ini y borra el archivo. }
+  SaveStringToFile(ExpandConstant('{userappdata}\Kuruf\idioma.txt'), ActiveLanguage, False);
   Codigo := Trim(PaginaCodigo.Values[0]);
   if Codigo = '' then
     exit;
   { El mismo programa revisa la firma del código, sin internet. }
-  if Exec(ExpandConstant('{app}\AsistenteVoz.exe'), '--verificar-codigo "' + Codigo + '"', '',
+  if Exec(ExpandConstant('{app}\Kuruf.exe'), '--verificar-codigo "' + Codigo + '"', '',
           SW_HIDE, ewWaitUntilTerminated, Resultado) and (Resultado = 0) then
   begin
-    Archivo := ExpandConstant('{userappdata}\AsistenteVoz\codigo-instalador.txt');
+    Archivo := ExpandConstant('{userappdata}\Kuruf\codigo-instalador.txt');
     ForceDirectories(ExtractFileDir(Archivo));
     SaveStringToFile(Archivo, Codigo, False);
   end
@@ -1122,10 +1147,12 @@ var
 begin
   if CurUninstallStep <> usPostUninstall then
     exit;
-  { El inicio automático del asistente apunta al programa que se acaba de borrar. }
+  { El inicio automático apunta al programa que se acaba de borrar (nombre nuevo y viejo). }
+  RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Kuruf');
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
     'AsistenteVozAccesible');
-  Datos := ExpandConstant('{userappdata}\AsistenteVoz');
+  { Solo se ofrece borrar los datos de Kuruf. La carpeta vieja (AsistenteVoz), si existe, no se toca. }
+  Datos := ExpandConstant('{userappdata}\Kuruf');
   if DirExists(Datos) then
     if MsgBox(Msg('BorrarDatos'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Datos, True, True, True);

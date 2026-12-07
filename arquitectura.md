@@ -1,4 +1,4 @@
-# Arquitectura del asistente (versión 0.2.4)
+# Arquitectura de Kuruf, el asistente de voz (versión 0.2.5)
 
 La versión 0.2 es el **núcleo independiente** del camino 4 (híbrido) de informe-referencias.md.
 La 0.2.1 le suma el instalador, el primer inicio, el permiso con contraseña, las donaciones,
@@ -11,6 +11,9 @@ saludo y despedidas, entretención, diccionario y ventanas preparadas para IA y 
 La 0.2.4 suma el inglés (instalador, ventanas, tutorial y reconocimiento de voz), el botón Desinstalar en la
 configuración, el tutorial al iniciar y la versión portable para pendrive (ver "Novedades de la versión 0.2.4";
 manda version-0.2.4.md).
+La 0.2.5 le da el nombre provisorio **Kuruf** (del mapudungun "kürüf", viento), el ícono de la letra K, la
+copia de los datos desde la carpeta vieja y la orden "cómo te llamas" (ver "Novedades de la versión 0.2.5";
+manda version-0.2.5.md). El paquete de Python sigue llamándose `asistente`.
 El complemento pequeño de NVDA queda para la versión 0.3.
 Lo que manda sobre el comportamiento es version-0.2.md, más instalador-y-primer-inicio.md.
 
@@ -79,6 +82,7 @@ proyecto-asistente/
     proveedores_ia.py      lista de servicios de IA (preparada, sin conectar) (0.2.3)
     textos.py              textos en español e inglés, leídos de textos_es.ini y textos_en.ini (0.2.4)
     tutorial.py            texto del tutorial con los atajos configurados (0.2.4)
+    icono_tema.py          qué K mostrar en la bandeja según el tema de Windows (0.2.5)
   chistes.ini              chistes provisorios (se editan con el Bloc de notas)
   recetas.ini              recetas chilenas
   manifiesto.txt           manifiesto provisorio
@@ -88,21 +92,24 @@ proyecto-asistente/
   PERMISOS.txt             lo que puede hacer el asistente (se muestra en el instalador)
   sonidos/chasquidos/      chasquido-1, -2 y -3.wav (provisorios; se pueden reemplazar por grabaciones)
   pruebas/                 pruebas automáticas
+  iconos/                  la letra K: PNG originales, kuruf.ico y los de la bandeja; CC0 (0.2.5)
   licencias/               licencias de terceros
   empaquetar/              instalador de Windows y paquete .deb
     asistente.spec         receta de PyInstaller
     instalador.iss         guion de Inno Setup
     construir_windows.py   arma el programa y compila el instalador
     construir_deb.py       arma el paquete .deb (en Python puro)
-    modo_texto.py          arranque de AsistenteVoz-texto.exe
-    asistente.ico          ícono del programa
+    modo_texto.py          arranque de Kuruf-texto.exe
+    asistente.ico          ícono viejo (círculo azul con A); desde 0.2.5 se usa iconos\kuruf.ico
   herramientas/            solo para Punky
     codigos_agradecimiento.py  crea códigos de agradecimiento firmados
     crear-codigo.bat       lo mismo, con doble clic
+    crear_iconos.py        dibuja la K y escribe los PNG y los .ico, solo con numpy (0.2.5)
   claves-privadas/         clave privada para firmar (NO va en git ni en el instalador)
 ```
 
-La configuración, el registro y los pitidos se guardan en la carpeta de datos del usuario: `%APPDATA%\AsistenteVoz`.
+La configuración, el registro y los pitidos se guardan en la carpeta de datos del usuario: `%APPDATA%\Kuruf`
+(hasta la 0.2.4, `%APPDATA%\AsistenteVoz`; en Linux `~/.config/kuruf`, antes `~/.config/asistente-voz`).
 En la versión portable (0.2.4, con `portable.ini` junto al programa), en la carpeta `datos` junto al programa.
 
 ## Las partes
@@ -115,7 +122,7 @@ En la versión portable (0.2.4, con `portable.ini` junto al programa), en la car
 
 ### Escuchar (escuchar.py)
 - Vosk con el modelo pequeño en español, sin internet.
-- El modelo se carga en segundo plano al arrancar, en unos 2 segundos. Al terminar, el asistente dice "Asistente listo".
+- El modelo se carga en segundo plano al arrancar, en unos 2 segundos. Al terminar, dice "Kuruf listo" (hasta la 0.2.4, "Asistente listo").
 - Graba solo mientras la tecla está apretada, así que se pueden decir frases con pausas.
 - Usa la frecuencia propia del micrófono; Vosk la convierte solo.
 
@@ -212,7 +219,7 @@ Queda preparado para cuando haya órdenes con internet; todavía no hay ninguna.
 
 ### Ventana de configuración (ventana_config.py)
 
-Se abre diciendo "abre configuración" o desde el ícono del área de notificación. Para llegar al ícono: Windows + B, buscar "Asistente de voz", y luego Enter o la tecla Aplicaciones.
+Se abre diciendo "abre configuración" o desde el ícono del área de notificación. Para llegar al ícono: Windows + B, buscar "Kuruf", y luego Enter o la tecla Aplicaciones.
 
 Las opciones están en el orden de version-0.2.md:
 
@@ -233,8 +240,8 @@ En el punto 3, cada micrófono tiene un punto que se ilumina, aviso hablado, "Co
 Solo usa controles estándar. Cada uno tiene su etiqueta y una letra para Alt. Enter acepta y Escape cancela.
 
 ### Inicio automático (inicio_automatico.py)
-- **Windows:** valor "AsistenteVozAccesible" en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Es igual que NVDA y no pide permiso de administrador.
-- **Linux:** archivo `~/.config/autostart/asistente-voz.desktop`.
+- **Windows:** valor "Kuruf" (hasta la 0.2.4, "AsistenteVozAccesible", que ahora se borra para que no quede repetido) en `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Es igual que NVDA y no pide permiso de administrador.
+- **Linux:** archivo `~/.config/autostart/kuruf.desktop` (antes `asistente-voz.desktop`).
 
 ### Hilos
 - **Principal:** wxPython, con el ícono y la ventana.
@@ -250,7 +257,7 @@ Se comunican con colas y `wx.CallAfter`, así nada se congela.
 
 ### Primer inicio y perfil (ventanas_extra.py, bandeja.py)
 - La primera vez que se abre, una ventana pregunta si el computador es **personal** o **compartido**.
-- Si es personal, pregunta, de forma opcional, el nombre o sobrenombre. Lo usa para saludar: "Asistente listo, Punky."
+- Si es personal, pregunta, de forma opcional, el nombre o sobrenombre. Lo usa para saludar: "Kuruf listo, Punky."
 - Si es compartido, no guarda datos personales (borra el nombre) y habla de forma neutra.
 - "Decidir después" (Escape) la vuelve a mostrar la próxima vez.
 - Se cambia en la configuración, con el botón "Quién usa este computador y cómo tratarte", que también tiene "Borrar mi nombre".
@@ -434,6 +441,34 @@ Página "Tipo de instalación": liviana (recomendada) o completa. Escribe instal
 
 ### Control derecho + F11
 - Ahora dice el programa y el título: "Brave: Gmail" (`Acciones.titulo_con_programa`).
+
+## Novedades de la versión 0.2.5
+
+Manda version-0.2.5.md.
+
+### Nombre provisorio Kuruf (asistente/__init__.py, textos_*.ini, empaquetar/)
+- `NOMBRE = "Kuruf"`. Textos, instalador, accesos directos, .deb y portable usan Kuruf. El paquete de Python sigue
+  siendo `asistente`.
+- Archivos: Kuruf.exe, Kuruf-texto.exe, Kuruf-VERSIÓN-instalador.exe, Kuruf-VERSIÓN-portable(.zip),
+  kuruf_VERSIÓN-1_amd64.deb (Replaces/Conflicts/Provides asistente-voz). Mutex `Local\Kuruf`.
+- Orden "cómo te llamas" / "quién eres" (accion `nombre`, texto `actuar.nombre`).
+
+### Datos (configuracion.migrar_datos_viejos, principal.py)
+- Antes de abrir el registro, copia `%APPDATA%\AsistenteVoz` a `%APPDATA%\Kuruf` una sola vez (marca
+  migrado-desde-AsistenteVoz.txt), sin pisar archivos ni borrar la carpeta vieja. No corre en portable ni en pruebas.
+
+### Inicio automático (inicio_automatico.py e instalador.iss)
+- Valor "Kuruf"; "AsistenteVozAccesible" se borra al iniciar, al activar o desactivar, en el instalador y en el
+  desinstalador.
+
+### Ícono (iconos/, herramientas/crear_iconos.py, icono_tema.py, bandeja.py)
+- La K se dibuja con tres figuras convexas, con suavizado de 8×8 muestras por píxel, y se escriben PNG e ICO a mano.
+- La bandeja carga kuruf-negra.ico o kuruf-blanca.ico según SystemUsesLightTheme y SPI_GETHIGHCONTRAST, en el
+  tamaño de íconos chicos del sistema, y revisa el tema cada 3 segundos con un wx.Timer.
+
+### Equipo limpio
+- Sin rutas fijas al equipo de construcción. Las DLL de Visual C++ que pide el programa van dentro; win32ui
+  (único que pedía mfc140u.dll) queda excluido en asistente.spec.
 
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.

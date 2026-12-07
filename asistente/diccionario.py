@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Diccionario: "qué significa zapallo", "define zapallo".
@@ -28,7 +28,7 @@ from .configuracion import PROYECTO, carpeta_datos
 log = logging.getLogger(__name__)
 
 API = "https://es.wiktionary.org/w/api.php"
-AGENTE = f"AsistenteVoz/{VERSION} (asistente de voz accesible, software libre)"
+AGENTE = f"Kuruf/{VERSION} (asistente de voz accesible, software libre)"
 MAX_DEFINICIONES = 3
 CREDITO = "Fuente: Wikcionario."
 

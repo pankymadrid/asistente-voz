@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Configuración: lee y guarda config.ini con valores por defecto declarados.
@@ -10,6 +10,7 @@ defecto; si el archivo tiene un valor malo, se usa el valor por defecto.
 import configparser
 import logging
 import os
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -74,15 +75,69 @@ def enlace(nombre):
     return cp.get("enlaces", nombre, fallback="").strip()
 
 
+def _carpeta_usuario(nombre_windows, nombre_linux):
+    if sys.platform == "win32":
+        return Path(os.environ.get("APPDATA", Path.home())) / nombre_windows
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / nombre_linux
+
+
 def carpeta_datos():
-    """Carpeta donde se guardan la configuración, el registro y los sonidos."""
+    """Carpeta donde se guardan la configuración, el registro y los sonidos.
+
+    Desde 0.2.5 (nombre provisorio Kuruf): %APPDATA%\\Kuruf en Windows y
+    ~/.config/kuruf en Linux. Antes era AsistenteVoz y asistente-voz."""
     if os.environ.get("ASISTENTE_DATOS"):
         return Path(os.environ["ASISTENTE_DATOS"])
     if es_portable():
         return PROYECTO / "datos"
-    if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home())) / "AsistenteVoz"
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "asistente-voz"
+    return _carpeta_usuario("Kuruf", "kuruf")
+
+
+def carpeta_datos_vieja():
+    """Carpeta de datos de las versiones 0.2.4 y anteriores (antes de llamarse Kuruf)."""
+    return _carpeta_usuario("AsistenteVoz", "asistente-voz")
+
+
+MARCA_MIGRACION = "migrado-desde-AsistenteVoz.txt"
+
+
+def migrar_datos_viejos(nueva=None, vieja=None):
+    """Nuevo en 0.2.5: al primer inicio con el nombre Kuruf, copia los datos de la
+    carpeta vieja (AsistenteVoz) a la nueva (Kuruf). No borra la carpeta vieja.
+
+    Se copia una sola vez: deja la marca migrado-desde-AsistenteVoz.txt. No pisa
+    archivos que ya estén en la carpeta nueva (por ejemplo, instalacion.txt e
+    idioma.txt que acaba de dejar el instalador). Devuelve cuántos archivos copió,
+    o None si no había nada que migrar."""
+    if nueva is None:
+        if os.environ.get("ASISTENTE_DATOS") or es_portable():
+            return None
+        nueva = carpeta_datos()
+    vieja = Path(vieja) if vieja is not None else carpeta_datos_vieja()
+    nueva = Path(nueva)
+    if not vieja.is_dir() or vieja.resolve() == nueva.resolve():
+        return None
+    if (nueva / MARCA_MIGRACION).exists() or (nueva / "config.ini").exists():
+        return None
+    copiados = 0
+    for origen in sorted(vieja.rglob("*")):
+        if not origen.is_file():
+            continue
+        destino = nueva / origen.relative_to(vieja)
+        if destino.exists():
+            continue
+        try:
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(origen, destino)
+            copiados += 1
+        except OSError:
+            log.exception("No se pudo copiar %s", origen)
+    nueva.mkdir(parents=True, exist_ok=True)
+    (nueva / MARCA_MIGRACION).write_text(
+        f"Kuruf copió aquí {copiados} archivos de la carpeta anterior:\n{vieja}\n"
+        "La carpeta anterior no se borró. Se puede borrar a mano cuando se quiera.\n",
+        encoding="utf-8-sig")
+    return copiados
 
 
 # Opciones posibles de cada ajuste: valor guardado -> texto que ve la persona.
@@ -298,6 +353,6 @@ class Configuracion:
         temporal = self.archivo.with_suffix(".tmp")
         with self._candado:
             with open(temporal, "w", encoding="utf-8") as f:
-                f.write("# Configuración del asistente de voz. Se puede editar con el Bloc de notas.\n")
+                f.write("# Configuración de Kuruf. Se puede editar con el Bloc de notas.\n")
                 self._cp.write(f)
         os.replace(temporal, self.archivo)

@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Pruebas de lo nuevo en la versión 0.2.1: firma Ed25519, códigos de
@@ -152,11 +152,11 @@ class PruebaPerfilYPermisos(unittest.TestCase):
         n = nuevo_nucleo({("perfil", "tipo_equipo"): "personal", ("perfil", "nombre"): "Punky",
                           ("general", "saludo"): False})  # sin el saludo de la 0.2.3
         n.manejar("listo")
-        self.assertEqual(n.voz.dichos[-1], "Asistente listo, Punky.")
+        self.assertEqual(n.voz.dichos[-1], "Kuruf listo, Punky.")
         n = nuevo_nucleo({("perfil", "tipo_equipo"): "compartido", ("perfil", "nombre"): "Punky",
                           ("general", "saludo"): False})
         n.manejar("listo")
-        self.assertEqual(n.voz.dichos[-1], "Asistente listo.")
+        self.assertEqual(n.voz.dichos[-1], "Kuruf listo.")
 
     def test_permiso_cancelado_no_abre(self):
         n = nuevo_nucleo()
@@ -272,16 +272,16 @@ class PruebaEmpaquetado(unittest.TestCase):
         import construir_deb as c
 
         p = c.Paquete()
-        p.agregar("usr/bin/asistente-voz", c.LANZADOR % "", 0o755)
-        p.agregar("opt/asistente-voz/a.txt", "á")
+        p.agregar("usr/bin/kuruf", c.LANZADOR % "", 0o755)
+        p.agregar("opt/kuruf/a.txt", "á")
         deb = c.ar([("debian-binary", b"2.0\n"), ("data.tar.xz", p.tar("xz"))])
         miembros = c.leer_ar(deb)
         self.assertEqual([n for n, _ in miembros], ["debian-binary", "data.tar.xz"])
         t = tarfile.open(fileobj=io.BytesIO(miembros[1][1]))
-        info = t.getmember("./usr/bin/asistente-voz")
+        info = t.getmember("./usr/bin/kuruf")
         self.assertEqual(info.mode, 0o755)
         self.assertEqual(info.uid, 0)
-        self.assertIn("./opt/asistente-voz", t.getnames())  # también las carpetas
+        self.assertIn("./opt/kuruf", t.getnames())  # también las carpetas
 
     def test_deb_no_lleva_cosas_de_windows_ni_la_clave(self):
         import construir_deb as c
@@ -304,7 +304,7 @@ class PruebaEmpaquetado(unittest.TestCase):
         iss = (PROYECTO / "empaquetar" / "instalador.iss").read_text(encoding="utf-8")
         for texto in ("Acepto la licencia", "Acepto los &permisos", "Guardar una copia en Documentos",
                       "PrivilegesRequired=lowest", "escritorio", "menuinicio", "Anclar a la barra de tareas",
-                      "Hacer un &donativo", "Abrir el asistente y el tutorial ahora",  # 0.2.4
+                      "Hacer un &donativo", "Abrir Kuruf y el tutorial ahora",  # 0.2.4 (Kuruf desde 0.2.5)
                       "borrar también tus datos personales",
                       "Código de agradecimiento"):
             self.assertIn(texto, iss)

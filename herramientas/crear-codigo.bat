@@ -1,5 +1,5 @@
 @echo off
-REM Asistente de voz accesible
+REM Kuruf, asistente de voz accesible
 REM Copyright (C) 2026 Punky y colaboradores
 REM Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantia.
 REM Solo para Punky: crea un codigo de agradecimiento y lo copia al portapapeles.

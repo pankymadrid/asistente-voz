@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Diccionario sin internet (instalación completa). PREPARADO, todavía sin usar de verdad.
@@ -9,7 +9,7 @@ Arma diccionario.sqlite a partir del volcado público de Wikcionario en español
   2. Lee cada página, saca las definiciones en español (diccionario.py) y las
      guarda en una base de datos SQLite (búsqueda rápida, sin inteligencia artificial).
   3. Borra el volcado descargado. El diccionario queda en la carpeta de datos
-     del usuario: %APPDATA%\\AsistenteVoz\\diccionario\\diccionario.sqlite.
+     del usuario: %APPDATA%\\Kuruf\\diccionario\\diccionario.sqlite.
 
 El texto de Wikcionario tiene licencia CC BY-SA: el asistente nombra la fuente
 al leer cada definición.

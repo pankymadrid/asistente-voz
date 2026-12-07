@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Pruebas de lo nuevo en la versión 0.2.3 (version-0.2.3.md): atajos con Control
@@ -309,7 +309,7 @@ class PruebaSaludoYDespedida(unittest.TestCase):
     def test_saludo(self):
         n = nuevo_nucleo({("perfil", "tipo_equipo"): "personal", ("perfil", "nombre"): "Panky"})
         n.manejar("listo")
-        self.assertRegex(n.voz.dichos[-1], r"^Buen(os días|as tardes|as noches), Panky\. Asistente listo\.$")
+        self.assertRegex(n.voz.dichos[-1], r"^Buen(os días|as tardes|as noches), Panky\. Kuruf listo\.$")
         self.assertEqual(entretencion.saludo_segun_hora(datetime.datetime(2026, 1, 1, 8)), "Buenos días")
         self.assertEqual(entretencion.saludo_segun_hora(datetime.datetime(2026, 1, 1, 23)), "Buenas noches")
 

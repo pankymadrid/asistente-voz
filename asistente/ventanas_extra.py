@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Ventanas nuevas de la versión 0.2.1 (ver instalador-y-primer-inicio.md):
@@ -77,7 +77,7 @@ class Perfil(wx.Dialog):
     """Personal o compartido, y nombre opcional. Sirve para el primer inicio y la configuración."""
 
     def __init__(self, padre, config, primera_vez=False, saludo=None, despedidas=None):
-        titulo = "Bienvenida al asistente de voz" if primera_vez else "Tu perfil"
+        titulo = "Bienvenida a Kuruf" if primera_vez else "Tu perfil"
         super().__init__(padre, title=titulo)
         self.config = config
         panel = wx.Panel(self)
@@ -140,7 +140,7 @@ class VentanaDonacion(wx.Dialog):
     ID_YA_DONE = wx.NewIdRef()
 
     def __init__(self, padre, donaciones, que="pedir"):
-        titulo = "Gracias por tu apoyo" if que == "agradecer" else "Apoya al asistente de voz"
+        titulo = "Gracias por tu apoyo" if que == "agradecer" else "Apoya a Kuruf"
         super().__init__(padre, title=titulo)
         self.donaciones = donaciones
         self.que = que
@@ -205,7 +205,7 @@ class OpcionesDonacion(wx.Dialog):
         s = wx.BoxSizer(wx.VERTICAL)
         estado = ("Gracias: ya apoyaste el proyecto. No te volveré a pedir donaciones cada mes."
                   if donaciones.ya_dono else
-                  "El asistente es gratuito y libre. Donar es voluntario y nunca bloquea nada.")
+                  "Kuruf es gratuito y libre. Donar es voluntario y nunca bloquea nada.")
         self.estado = _texto(panel, s, estado)
         b = _agregar(s, wx.Button(panel, label="&Donar ahora"))
         b.Bind(wx.EVT_BUTTON, lambda e: abrir_enlace(self, don.pagina_donaciones()))

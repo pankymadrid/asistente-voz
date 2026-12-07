@@ -1,10 +1,10 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Agenda y calendario propios del asistente (version-0.2.3.md, "Posdata de Panky").
 
 - Funciona sin internet. Los eventos se guardan en agenda.json, en la carpeta
-  de datos del usuario (%APPDATA%\\AsistenteVoz en Windows).
+  de datos del usuario (%APPDATA%\\Kuruf en Windows).
 - Crear: "recuérdame el martes a las 10 ir al médico", "anota en la agenda ...".
 - Consultar: "qué tengo hoy", "qué tengo esta semana", "cuándo es mi próximo evento".
 - Mover: "mueve ir al médico al jueves a las 11". Borrar siempre pregunta antes.
@@ -285,7 +285,7 @@ def _doblar(linea):
 
 def a_ics(eventos):
     sello = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lineas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Asistente de voz//Agenda//ES",
+    lineas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kuruf//Agenda//ES",
               "CALSCALE:GREGORIAN"]
     for e in sorted(eventos, key=lambda e: e["inicio"]):
         inicio = Evento(e).inicio

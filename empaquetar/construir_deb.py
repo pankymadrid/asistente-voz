@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Arma el paquete .deb para Debian 13 Trixie, desde Windows y sin herramientas
@@ -12,7 +12,10 @@ construccion\\linux-ruedas (ver arquitectura.md):
     vosk-0.3.45 para manylinux x86_64, sounddevice-0.5.6 (py3-none-any) y srt-3.5.3.
 
 En Debian se instala con:
-    sudo apt install ./asistente-voz_VERSION-1_amd64.deb
+    sudo apt install ./kuruf_VERSION-1_amd64.deb
+
+Desde 0.2.5 el paquete se llama "kuruf" (nombre provisorio). Reemplaza al paquete
+anterior "asistente-voz" (Replaces, Conflicts y Provides), así que no quedan los dos.
 
 SIN PROBAR en Debian todavía: se armó en Windows.
 """
@@ -30,7 +33,11 @@ from pathlib import Path
 PROYECTO = Path(__file__).resolve().parent.parent
 RUEDAS = PROYECTO / "construccion" / "linux-ruedas"
 SALIDA = PROYECTO / "dist"
-DESTINO = "opt/asistente-voz"
+DESTINO = "opt/kuruf"
+PAQUETE = "kuruf"
+PAQUETE_VIEJO = "asistente-voz"
+# Tamaños estándar de íconos de aplicación en Linux (hicolor). Los PNG están en iconos.
+TAMANOS_ICONO = (16, 24, 32, 48, 64, 128, 256)
 FECHA = int(time.time())
 
 ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md",
@@ -38,7 +45,7 @@ ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.m
             "chistes.ini", "recetas.ini", "manifiesto.txt",
             # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
             "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
-CARPETAS = ["asistente", "sonidos", "licencias", "modelos"]
+CARPETAS = ["asistente", "sonidos", "licencias", "modelos", "iconos"]
 NO_INCLUIR = ("__pycache__", ".pyc", "clave-privada", "claves-privadas", ".dll", ".exe")
 
 DEPENDENCIAS = [
@@ -54,7 +61,7 @@ DEPENDENCIAS = [
 # libsecret-tools (secret-tool) guarda las claves de IA cifradas en el llavero (0.2.3).
 RECOMIENDA = ["orca", "xclip | xsel", "libsecret-tools"]
 
-DESCRIPCION = """Asistente de voz accesible para personas ciegas
+DESCRIPCION = """Kuruf, asistente de voz accesible para personas ciegas
  Escucha órdenes por voz mientras se mantiene apretada una tecla (doble toque
  en Control derecho), las entiende sin internet con Vosk y responde por Orca
  o por speech-dispatcher.
@@ -64,20 +71,21 @@ DESCRIPCION = """Asistente de voz accesible para personas ciegas
  daría acceso a todos los teclados y ratones). Funciona en sesiones X11, como
  Cinnamon y XFCE; no en Wayland.
  .
+ Kuruf es un nombre provisorio: viene del mapudungun "kürüf", viento.
  Software libre, GPL 2 o posterior. Las donaciones son voluntarias."""
 
 POSTINST = """#!/bin/sh
 set -e
 cat <<'FIN'
 
-Asistente de voz instalado.
+Kuruf instalado.
 
-Tecla para hablar: el asistente usa la extensión RECORD de X11 para ver las
+Tecla para hablar: Kuruf usa la extensión RECORD de X11 para ver las
 teclas de todo el escritorio. No se agregó tu usuario a ningún grupo. Funciona
 en sesiones X11 (Cinnamon, XFCE); no en Wayland.
 
-Para abrirlo: busca "Asistente de voz" en el menú, o escribe asistente-voz.
-Modo texto, para probar: asistente-voz-texto
+Para abrirlo: busca "Kuruf" en el menú, o escribe kuruf.
+Modo texto, para probar: kuruf-texto
 
 FIN
 exit 0
@@ -86,54 +94,62 @@ exit 0
 PRERM = """#!/bin/sh
 set -e
 # Borra los archivos que Python crea al ejecutarse como superusuario.
-find /opt/asistente-voz -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
+find /opt/kuruf -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true
 exit 0
 """
 
 LANZADOR = """#!/bin/sh
-# Asistente de voz accesible. GPL 2 o posterior.
-export PYTHONPATH="/opt/asistente-voz/vendor${PYTHONPATH:+:$PYTHONPATH}"
-exec /usr/bin/python3 /opt/asistente-voz/iniciar.pyw %s"$@"
+# Kuruf, asistente de voz accesible. GPL 2 o posterior.
+export PYTHONPATH="/opt/kuruf/vendor${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 /opt/kuruf/iniciar.pyw %s"$@"
 """
 
 ESCRITORIO = """[Desktop Entry]
 Type=Application
-Name=Asistente de voz
-Comment=Asistente de voz accesible
-Exec=/usr/bin/asistente-voz
-Icon=audio-input-microphone
+Name=Kuruf
+GenericName=Asistente de voz
+Comment=Kuruf, asistente de voz accesible
+Exec=/usr/bin/kuruf
+Icon=kuruf
 Terminal=false
 Categories=Accessibility;Utility;
 """
 
 COPYRIGHT = """Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: asistente-voz
+Upstream-Name: kuruf
 
 Files: *
 Copyright: 2026 Punky y colaboradores
 License: GPL-2+
 
-Files: opt/asistente-voz/vendor/vosk/* opt/asistente-voz/modelos/*
+Files: opt/kuruf/vendor/vosk/* opt/kuruf/modelos/*
 Copyright: Alpha Cephei Inc., AC Technologies LLC
 License: Apache-2.0
 
-Files: opt/asistente-voz/vendor/sounddevice.py opt/asistente-voz/vendor/_sounddevice.py
+Files: opt/kuruf/vendor/sounddevice.py opt/kuruf/vendor/_sounddevice.py
 Copyright: Matthias Geier
 License: MIT
 
-Files: opt/asistente-voz/vendor/srt.py
+Files: opt/kuruf/vendor/srt.py
 Copyright: Chris Down
 License: MIT
 
+Files: opt/kuruf/iconos/* usr/share/icons/hicolor/*/apps/kuruf.png
+Copyright: 2026 Punky y colaboradores
+License: CC0-1.0
+
 License: GPL-2+
  On Debian systems, see /usr/share/common-licenses/GPL-2.
- The full text is also in /opt/asistente-voz/COPYING.
+ The full text is also in /opt/kuruf/COPYING.
 
 License: Apache-2.0
  On Debian systems, see /usr/share/common-licenses/Apache-2.0.
 
 License: MIT
- See /opt/asistente-voz/licencias.
+ See /opt/kuruf/licencias.
+
+License: CC0-1.0
+ On Debian systems, see /usr/share/common-licenses/CC0-1.0.
 """
 
 
@@ -213,7 +229,7 @@ def leer_ar(datos):
 
 
 def agregar_dependencias_python(paquete):
-    """vosk (con libvosk.so), sounddevice y srt van en /opt/asistente-voz/vendor."""
+    """vosk (con libvosk.so), sounddevice y srt van en /opt/kuruf/vendor."""
     vendor = f"{DESTINO}/vendor"
     ruedas = {"vosk": "vosk-0.3.45-*.whl", "sounddevice": "sounddevice-0.5.6-py3-none-any.whl"}
     for nombre, patron in ruedas.items():
@@ -243,21 +259,27 @@ def armar(salida=SALIDA):
     for carpeta in CARPETAS:
         datos.agregar_carpeta(f"{DESTINO}/{carpeta}", PROYECTO / carpeta)
     agregar_dependencias_python(datos)
-    datos.agregar("usr/bin/asistente-voz", LANZADOR % "", 0o755)
-    datos.agregar("usr/bin/asistente-voz-texto", LANZADOR % "--texto ", 0o755)
-    datos.agregar("usr/share/applications/asistente-voz.desktop", ESCRITORIO)
-    datos.agregar("usr/share/doc/asistente-voz/copyright", COPYRIGHT)
-    datos.agregar("usr/share/doc/asistente-voz/changelog.Debian.gz", gzip.compress(
-        f"asistente-voz ({v}-1) unstable; urgency=low\n\n  * Primera versión para Debian.\n\n"
+    datos.agregar(f"usr/bin/{PAQUETE}", LANZADOR % "", 0o755)
+    datos.agregar(f"usr/bin/{PAQUETE}-texto", LANZADOR % "--texto ", 0o755)
+    datos.agregar(f"usr/share/applications/{PAQUETE}.desktop", ESCRITORIO)
+    # 0.2.5: el ícono (la letra K) en los tamaños estándar, para el menú y el .desktop.
+    for lado in TAMANOS_ICONO:
+        datos.agregar_archivo(f"usr/share/icons/hicolor/{lado}x{lado}/apps/{PAQUETE}.png",
+                              PROYECTO / "iconos" / f"kuruf-{lado}.png")
+    datos.agregar(f"usr/share/doc/{PAQUETE}/copyright", COPYRIGHT)
+    datos.agregar(f"usr/share/doc/{PAQUETE}/changelog.Debian.gz", gzip.compress(
+        f"{PAQUETE} ({v}-1) unstable; urgency=low\n\n"
+        f"  * Nuevo nombre provisorio: Kuruf (antes asistente-voz).\n\n"
         f" -- {mantenedor()}  {time.strftime('%a, %d %b %Y %H:%M:%S +0000', time.gmtime(FECHA))}\n"
         .encode("utf-8"), mtime=0))
 
     tamano_kb = sum(len(d) for d, _ in datos.archivos.values()) // 1024 + 1
     control = Paquete()
     control.agregar("control", (
-        f"Package: asistente-voz\nVersion: {v}-1\nSection: utils\nPriority: optional\n"
+        f"Package: {PAQUETE}\nVersion: {v}-1\nSection: utils\nPriority: optional\n"
         f"Architecture: amd64\nMaintainer: {mantenedor()}\nInstalled-Size: {tamano_kb}\n"
         f"Depends: {', '.join(DEPENDENCIAS)}\nRecommends: {', '.join(RECOMIENDA)}\n"
+        f"Replaces: {PAQUETE_VIEJO}\nConflicts: {PAQUETE_VIEJO}\nProvides: {PAQUETE_VIEJO}\n"
         f"Description: {DESCRIPCION}\n"))
     control.agregar("md5sums", "".join(
         f"{hashlib.md5(d).hexdigest()}  {ruta}\n" for ruta, (d, _) in sorted(datos.archivos.items())))
@@ -267,7 +289,7 @@ def armar(salida=SALIDA):
     deb = ar([("debian-binary", b"2.0\n"), ("control.tar.gz", control.tar("gz")),
               ("data.tar.xz", datos.tar("xz"))])
     salida.mkdir(parents=True, exist_ok=True)
-    archivo = salida / f"asistente-voz_{v}-1_amd64.deb"
+    archivo = salida / f"{PAQUETE}_{v}-1_amd64.deb"
     archivo.write_bytes(deb)
     return archivo
 
@@ -275,7 +297,7 @@ def armar(salida=SALIDA):
 # ------------------------------------------------------------ carpeta para pendrive
 
 INSTALAR_SH = r"""#!/bin/sh
-# Asistente de voz accesible. GPL 2 o posterior.
+# Kuruf, asistente de voz accesible. GPL 2 o posterior.
 # Instalador para Debian 13 Trixie desde un pendrive. Habla desde el inicio con
 # speech-dispatcher (spd-say) o espeak-ng, explica cada paso y pide la contraseña
 # de superusuario con pkexec para instalar el paquete .deb.
@@ -283,7 +305,7 @@ INSTALAR_SH = r"""#!/bin/sh
 
 cd "$(dirname "$0")" || exit 1
 CARPETA=$(pwd)
-DEB=$(ls asistente-voz_*_amd64.deb 2>/dev/null | sort | tail -n 1)
+DEB=$(ls kuruf_*_amd64.deb 2>/dev/null | sort | tail -n 1)
 ULTIMO=""
 
 decir() {
@@ -322,10 +344,10 @@ terminar() {
     exit "${2:-0}"
 }
 
-decir "Bienvenida al instalador del Asistente de voz para Debian 13. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
+decir "Bienvenida al instalador de Kuruf, el asistente de voz accesible, para Debian 13. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
 
 if [ -z "$DEB" ]; then
-    terminar "No encontré el paquete asistente-voz punto deb en esta carpeta. Copia la carpeta completa del pendrive." 1
+    terminar "No encontré el paquete kuruf punto deb en esta carpeta. Copia la carpeta completa del pendrive." 1
 fi
 
 if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
@@ -338,7 +360,7 @@ if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
     fi
 fi
 
-if ! preguntar "Voy a instalar el asistente. Necesita internet, para bajar algunas piezas de Debian, y la contraseña de superusuario, o sea la de administrador. ¿Sigo?"; then
+if ! preguntar "Voy a instalar Kuruf. Necesita internet, para bajar algunas piezas de Debian, y la contraseña de superusuario, o sea la de administrador. ¿Sigo?"; then
     terminar "No instalé nada."
 fi
 
@@ -356,7 +378,7 @@ if [ "$resultado" -ne 0 ]; then
     terminar "No se pudo instalar. Puede ser la contraseña, o que no hay internet. Puedes volver a intentarlo, o usar el comando que está en el archivo LEEME punto t x t." 1
 fi
 
-decir "Listo: el asistente quedó instalado. Para abrirlo después, búscalo en el menú como Asistente de voz."
+decir "Listo: Kuruf quedó instalado. Para abrirlo después, búscalo en el menú como Kuruf."
 if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
     if preguntar "Con la instalación llegó Orca, el lector de pantalla. ¿Quieres activarlo ahora?"; then
         gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true 2>/dev/null
@@ -365,8 +387,8 @@ if ! pgrep -x orca >/dev/null 2>&1 && command -v orca >/dev/null 2>&1; then
         sleep 3
     fi
 fi
-if preguntar "¿Abro el asistente ahora?"; then
-    (nohup asistente-voz >/dev/null 2>&1 &)
+if preguntar "¿Abro Kuruf ahora?"; then
+    (nohup kuruf >/dev/null 2>&1 &)
     sleep 2
 fi
 terminar "Terminé."
@@ -374,32 +396,35 @@ terminar "Terminé."
 
 INSTALAR_DESKTOP = """[Desktop Entry]
 Type=Application
-Name=Instalar el Asistente de voz
-Comment=Instala el Asistente de voz accesible (habla desde el inicio)
+Name=Instalar Kuruf
+Comment=Instala Kuruf, el asistente de voz accesible (habla desde el inicio)
 Exec=sh -c 'exec sh "$(dirname "$1")/instalar-asistente.sh"' instalar %k
 Icon=system-software-install
 Terminal=true
 Categories=Accessibility;
 """
 
-LEEME = """ASISTENTE DE VOZ ACCESIBLE {v}, PARA DEBIAN 13 TRIXIE
+LEEME = """KURUF {v}, ASISTENTE DE VOZ ACCESIBLE, PARA DEBIAN 13 TRIXIE
 Software libre, GPL 2 o posterior.
+Kuruf es un nombre provisorio: viene del mapudungun "kürüf", viento.
 
 CÓMO INSTALAR
 1. Abre esta carpeta del pendrive.
-2. Abre con doble clic el archivo "instalar-asistente" (Instalar el Asistente de voz).
+2. Abre con doble clic el archivo "instalar-asistente" (Instalar Kuruf).
    Se abre una terminal que habla, explica cada paso y pide la contraseña de
    superusuario (la de administrador).
    - Si el escritorio pregunta si confías en el lanzador, elige "Confiar y lanzar".
    - Si pregunta qué hacer con el archivo, elige "Ejecutar en una terminal".
    - Si no se abre, usa el comando de respaldo de más abajo.
-3. Hace falta internet: Debian baja algunas piezas que el asistente necesita.
+3. Hace falta internet: Debian baja algunas piezas que Kuruf necesita.
+4. Si ya tenías instalado el "Asistente de voz" (paquete asistente-voz), Kuruf lo
+   reemplaza y copia tu configuración la primera vez que se abre.
 
 COMANDO DE RESPALDO, POR TERMINAL
 Abre una terminal en esta carpeta (clic derecho en la carpeta, "Abrir en una
 terminal") y escribe:
 
-    sudo apt install ./asistente-voz_{v}-1_amd64.deb
+    sudo apt install ./kuruf_{v}-1_amd64.deb
 
 Escribe tu contraseña y aprieta Enter (mientras la escribes no se ve nada).
 Si aparece un aviso que dice "Download is performed unsandboxed as root" (la
@@ -411,12 +436,12 @@ Otra forma de abrir el instalador que habla, por terminal:
     sh instalar-asistente.sh
 
 DESPUÉS DE INSTALAR
-- Abre "Asistente de voz" desde el menú, o escribe: asistente-voz
+- Abre "Kuruf" desde el menú, o escribe: kuruf
 - La tecla para hablar es Control derecho: tócala dos veces y mantenla apretada
   mientras hablas.
 - El paquete recomienda Orca (lector de pantalla), speech-dispatcher (voz) y
   xclip (para leer lo marcado y lo copiado). Al primer inicio, si no hay lector
-  de pantalla funcionando, el asistente ofrece activar Orca.
+  de pantalla funcionando, Kuruf ofrece activar Orca.
 - La tecla para hablar funciona en sesiones X11 (Cinnamon, XFCE), no en Wayland.
 """
 
@@ -428,7 +453,7 @@ def armar_pendrive(deb, salida=SALIDA):
     v = version()
     carpeta = salida / "pendrive-linux"
     carpeta.mkdir(parents=True, exist_ok=True)
-    viejos = [p.name for p in carpeta.glob("asistente-voz_*_amd64.deb") if p.name != deb.name]
+    viejos = [p.name for p in carpeta.glob("*_amd64.deb") if p.name != deb.name]
     if viejos:  # no se borran solos: avisar para que alguien los saque a mano
         print(f"Atención: en {carpeta} quedan paquetes de otras versiones: {', '.join(viejos)}")
     shutil.copy2(deb, carpeta / deb.name)

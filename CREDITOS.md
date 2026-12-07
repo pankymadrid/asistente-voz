@@ -1,7 +1,16 @@
 # Créditos
 
-El asistente de voz accesible es software libre, bajo la licencia GPL 2 o posterior
+Kuruf, el asistente de voz accesible, es software libre, bajo la licencia GPL 2 o posterior
 (ver COPYING). Copyright (C) 2026 Punky y colaboradores.
+
+## El nombre (desde la versión 0.2.5)
+
+- **Kuruf** viene del **mapudungun**, la lengua del pueblo mapuche: "kürüf" significa "viento", y
+  "kürüf ñi zugun" es "la voz o el habla del viento". Agradecemos al pueblo mapuche y a su lengua.
+- **Nota de respeto:** es un **nombre provisorio**. Como viene de la lengua mapuche, **se consultará con
+  organizaciones mapuche antes de usarlo como nombre definitivo**, y se cambiará si así se pide.
+
+## Proyectos que usa
 
 Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 
@@ -52,6 +61,12 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **JAWS.** De Freedom Scientific (Vispero): si está funcionando, el instalador habla por él con
   su interfaz para programas. No se incluye.
 
+## Ícono (desde la versión 0.2.5)
+
+- **La letra K** (carpeta iconos). Dibujada por el proyecto con figuras geométricas, con el programa
+  herramientas\crear_iconos.py (sin fuentes tipográficas). Licencia **CC0 1.0** (dominio público); ver
+  iconos\LICENCIA.txt.
+
 ## Sonidos
 
 - **Chasquidos de dedos provisorios** (sonidos/chasquidos). Generados por el proyecto con Python. GPL 2 o posterior. Se reemplazarán por grabaciones de Punky; su licencia y crédito se anotarán aquí.
@@ -64,4 +79,4 @@ Los chistes (chistes.ini), el manifiesto (manifiesto.txt) y las recetas (recetas
 
 ## Voces
 
-El asistente no incluye voces: habla por el lector de pantalla (NVDA u Orca) o por las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher con eSpeak NG. Las voces de propietario solo se usan si la persona las tiene instaladas con su propia licencia. Si más adelante se incluye Piper, aquí se anotarán Piper y cada voz incluida, solo con licencias libres.
+Kuruf no incluye voces: habla por el lector de pantalla (NVDA u Orca) o por las voces ya instaladas en el sistema, como SAPI 5, Windows OneCore o speech-dispatcher con eSpeak NG. Las voces de propietario solo se usan si la persona las tiene instaladas con su propia licencia. Si más adelante se incluye Piper, aquí se anotarán Piper y cada voz incluida, solo con licencias libres.

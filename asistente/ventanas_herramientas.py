@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Ventanas nuevas de la versión 0.2.3 (version-0.2.3.md):
@@ -207,7 +207,7 @@ def _pagina_issues(titulo, cuerpo):
 
 
 def datos_del_equipo():
-    return f"Versión del asistente: {VERSION}\nSistema: {platform.platform()}\n"
+    return f"Versión de Kuruf: {VERSION}\nSistema: {platform.platform()}\n"
 
 
 def mostrar_archivo(ruta):
@@ -251,8 +251,8 @@ class AyudaContacto(wx.Dialog):
     def _error(self, evento):
         registro = carpeta_datos() / "asistente.log"
         adjuntar = registro.exists() and _pregunta(
-            self, "¿Quieres adjuntar el registro del asistente (asistente.log)? Tiene las órdenes que "
-                  "dijiste, lo que respondió el asistente y los errores. No tiene contraseñas. "
+            self, "¿Quieres adjuntar el registro de Kuruf (asistente.log)? Tiene las órdenes que "
+                  "dijiste, lo que respondió Kuruf y los errores. No tiene contraseñas. "
                   "Si eliges Sí, se abre la carpeta con el archivo marcado, para que lo adjuntes en la "
                   "página.", "Enviar un error", "&Sí, adjuntar", "&No adjuntar")
         cuerpo = ("Qué pasó:\n\nQué esperabas que pasara:\n\nPasos para que vuelva a pasar:\n\n"
@@ -266,7 +266,7 @@ class AyudaContacto(wx.Dialog):
         webbrowser.open(_pagina_issues("Comentario: ", "Mi comentario o sugerencia:\n\n" + datos_del_equipo()))
 
     def _contacto(self, evento):
-        if _pregunta(self, f"El asistente es un proyecto de software libre. Por ahora, el contacto es por la "
+        if _pregunta(self, f"Kuruf es un proyecto de software libre. Por ahora, el contacto es por la "
                            f"página del proyecto en GitHub: {repositorio()}. ¿La abro en el navegador?",
                      "Contacto", "&Abrir la página", "&No"):
             webbrowser.open(repositorio())

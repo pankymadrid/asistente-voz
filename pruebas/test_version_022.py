@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Pruebas de lo nuevo en la versión 0.2.2: lectura propia (título, selección,
@@ -174,7 +174,7 @@ class PruebaEmpaquetado022(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             salida = Path(d)
-            deb = salida / f"asistente-voz_{VERSION}-1_amd64.deb"
+            deb = salida / f"kuruf_{VERSION}-1_amd64.deb"
             deb.write_bytes(b"!<arch>\n")
             carpeta = c.armar_pendrive(deb, salida)
             nombres = sorted(p.name for p in carpeta.iterdir())
@@ -187,7 +187,7 @@ class PruebaEmpaquetado022(unittest.TestCase):
             for parte in ("spd-say", "espeak-ng", "pkexec", "pgrep -x orca", "orca --replace"):
                 self.assertIn(parte, texto)
             leeme = (carpeta / "LEEME.txt").read_text(encoding="utf-8")
-            self.assertIn(f"sudo apt install ./asistente-voz_{VERSION}-1_amd64.deb", leeme)
+            self.assertIn(f"sudo apt install ./kuruf_{VERSION}-1_amd64.deb", leeme)
             escritorio = (carpeta / "instalar-asistente.desktop").read_text(encoding="utf-8")
             self.assertIn("Terminal=true", escritorio)
             self.assertIn("instalar-asistente.sh", escritorio)

@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Núcleo: une escuchar, entender, actuar y hablar.
@@ -167,7 +167,7 @@ class Nucleo:
         return f"{frase.rstrip('.')}, {nombre}." if nombre else frase
 
     def saludo_inicial(self):
-        """Al iniciar: "Buenas tardes, Panky. Asistente listo." (o sin saludo, si se apagó)."""
+        """Al iniciar: "Buenas tardes, Panky. Kuruf listo." (o sin saludo, si se apagó)."""
         if not self.config.get("general", "saludo"):
             return self.saludo(t("nucleo.listo"))
         hola = entretencion.saludo_segun_hora()

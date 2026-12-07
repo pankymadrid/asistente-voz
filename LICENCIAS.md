@@ -1,4 +1,4 @@
-# Licencias del asistente de voz
+# Licencias de Kuruf, el asistente de voz
 
 > **Esto no es asesoría legal; revisar con alguien experto antes de publicar.**
 
@@ -45,7 +45,7 @@ Revisado el 6 de diciembre de 2026.
 
 | Pieza | Versión | Licencia | ¿Va dentro de lo que se distribuye? | Dónde lo verifiqué |
 |---|---|---|---|---|
-| PyInstaller | 6.22.3 | GPL 2 o posterior, **con una excepción para el "bootloader"**: el pequeño programa de arranque que queda dentro de AsistenteVoz.exe se puede distribuir con cualquier programa, con cualquier licencia | Sí, el bootloader va dentro de los .exe | licenses\COPYING.txt del paquete, copiado en licencias\PyInstaller-GPL-2.0-con-excepcion.txt |
+| PyInstaller | 6.22.3 | GPL 2 o posterior, **con una excepción para el "bootloader"**: el pequeño programa de arranque que queda dentro de Kuruf.exe se puede distribuir con cualquier programa, con cualquier licencia | Sí, el bootloader va dentro de los .exe | licenses\COPYING.txt del paquete, copiado en licencias\PyInstaller-GPL-2.0-con-excepcion.txt |
 | pyinstaller-hooks-contrib | 2026.10 | GPL 2 o posterior y Apache 2.0 | No: solo se usa para armar | Metadatos del paquete |
 | altgraph, pefile, packaging, setuptools, pywin32-ctypes | — | MIT, BSD y Apache 2.0 | No: llegaron con PyInstaller y solo se usan para armar | Metadatos de los paquetes |
 | Inno Setup | 7.1.1 | Licencia propia de Inno Setup (Jordan Russell y Martijn Laan), de tipo BSD: permite cualquier uso, incluso comercial, si se mantienen los avisos de copyright | Sí, el programa de instalación y el desinstalador están hechos con Inno Setup | https://jrsoftware.org/files/is/license.txt, copiado en licencias\InnoSetup-licencia.txt |
@@ -55,7 +55,7 @@ Revisado el 6 de diciembre de 2026.
 
 ### Nuevo en la versión 0.2.1: paquete para Debian
 
-Dentro del .deb, en /opt/asistente-voz/vendor, van tres piezas que Debian no trae:
+Dentro del .deb, en /opt/kuruf/vendor, van tres piezas que Debian no trae:
 
 | Pieza | Versión | Licencia |
 |---|---|---|
@@ -114,6 +114,20 @@ Notas:
 
 - **Apache 2.0 del modelo en inglés:** permite distribuirlo, también con fines comerciales, con la licencia (licencias\Apache-2.0.txt) y el crédito a Alpha Cephei. Ya están.
 - **NVDA en el pendrive:** al distribuir NVDA hay que dar acceso a su código fuente (GPL). Como no se cambia, basta con indicar dónde está: https://github.com/nvaccess/nvda (también lo dice licencia-NVDA.txt).
+
+### Nuevo en la versión 0.2.5: nombre Kuruf, ícono y Visual C++
+
+Revisado el 7 de diciembre de 2026.
+
+| Pieza | Licencia | ¿Va dentro de lo que se distribuye? | Notas |
+|---|---|---|---|
+| Ícono de la letra K (carpeta iconos) | **CC0 1.0** (dominio público) | Sí: en Kuruf.exe, el instalador, los accesos directos, la bandeja y el .deb | Dibujado por el proyecto con herramientas\crear_iconos.py, con figuras geométricas, sin fuentes tipográficas. Ver iconos\LICENCIA.txt |
+| herramientas\crear_iconos.py | GPL 2 o posterior | No: solo arma los íconos | Usa solo numpy y la biblioteca estándar de Python. No se usó Pillow |
+| Bibliotecas de ejecución de Visual C++ (vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll) | Licencia de Microsoft Visual Studio: son "código distribuible" (Distributable Code), que se puede incluir con un programa | Sí, ya venían dentro del programa (las copia PyInstaller desde Python, wxPython y numpy) | **No hace falta instalar el "Microsoft Visual C++ Redistributable"** en un equipo limpio: se revisaron todas las DLL que pide el programa armado. La única que faltaba era mfc140u.dll, que solo pedía win32ui.pyd (pywin32), que Kuruf no usa; desde 0.2.5 se deja fuera del programa |
+
+**El nombre Kuruf** viene del mapudungun ("kürüf", viento). No es una marca registrada de nadie que conozcamos,
+pero es un nombre provisorio: se consultará con organizaciones mapuche antes de usarlo como definitivo (ver
+CREDITOS.md). El repositorio de GitHub sigue llamándose asistente-voz por ahora.
 
 ### Piezas que podríamos usar o reutilizar
 

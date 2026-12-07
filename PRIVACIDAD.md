@@ -1,6 +1,7 @@
-# Política de privacidad del Asistente de voz
+# Política de privacidad de Kuruf
 
-Versión 1, del 6 de diciembre de 2026.
+Versión 1.1, del 7 de diciembre de 2026 (cambia solo el nombre: "Asistente de voz"
+pasa a llamarse Kuruf, nombre provisorio, y la carpeta de datos se llama Kuruf).
 
 > Esto no es asesoría legal. Está escrito pensando en la ley chilena de datos
 > personales (Ley 21.719, que según la Ley 21.855 empieza a regir el 15 de
@@ -8,27 +9,27 @@ Versión 1, del 6 de diciembre de 2026.
 
 ## En pocas palabras
 
-- El asistente funciona **sin enviar nada a internet**. Tu voz se convierte en
+- Kuruf funciona **sin enviar nada a internet**. Tu voz se convierte en
   texto dentro de tu computador.
 - Lo que guarda (configuración, tu nombre si lo das y el registro de donante
   si lo llenas) queda **solo en tu computador**, en tu carpeta de usuario.
-- Todo es **voluntario**: descargar, instalar y usar el asistente nunca exige
+- Todo es **voluntario**: descargar, instalar y usar Kuruf nunca exige
   dar datos.
 - Puedes **ver, cambiar y borrar** tus datos cuando quieras, desde la configuración.
 - **Nunca** guardamos tarjetas ni cuentas bancarias.
 
 ## Quién es responsable
 
-El proyecto Asistente de voz, a cargo de Punky. Mientras no exista la página web
+El proyecto Kuruf (antes "Asistente de voz"), a cargo de Punky. Mientras no exista la página web
 del proyecto, no hay un servidor que reciba datos: todo queda en tu equipo. Cuando
 exista la web, aquí se publicará un correo de contacto para ejercer tus derechos.
 
-## Qué datos usa el asistente, para qué y dónde quedan
+## Qué datos usa Kuruf, para qué y dónde quedan
 
 | Dato | Para qué | Dónde queda | ¿Es obligatorio? |
 |---|---|---|---|
 | Tu voz, solo mientras mantienes apretada la tecla | Entender la orden | No se guarda. Se transforma en texto en tu equipo y se descarta | Solo si quieres hablarle |
-| El texto de la orden | Hacer la orden y anotar errores en el registro del programa (asistente.log) | Tu equipo | Sí, para usar el asistente |
+| El texto de la orden | Hacer la orden y anotar errores en el registro del programa (asistente.log) | Tu equipo | Sí, para usar Kuruf |
 | Si el computador es personal o compartido | Saber si puede guardar tu nombre | Tu equipo | Sí, pero puedes decidirlo después |
 | Tu nombre o sobrenombre | Saludarte y hablarte | Tu equipo (solo si el computador es personal) | No |
 | Carpetas permitidas y nombres propios | Abrir tus programas y carpetas | Tu equipo | No |
@@ -40,19 +41,22 @@ exista la web, aquí se publicará un correo de contacto para ejercer tus derech
 
 Los archivos quedan en:
 
-- Windows: `%APPDATA%\AsistenteVoz` (por ejemplo `C:\Users\tu-usuario\AppData\Roaming\AsistenteVoz`).
-- Linux: `~/.config/asistente-voz`.
-- Versión portable para pendrive (desde 0.2.4): en la carpeta `datos`, junto a `AsistenteVoz.exe`, en el mismo
-  pendrive. En ese modo el asistente no escribe nada en el computador donde lo usas: nada en `%APPDATA%`, nada en
+- Windows: `%APPDATA%\Kuruf` (por ejemplo `C:\Users\tu-usuario\AppData\Roaming\Kuruf`).
+- Linux: `~/.config/kuruf`.
+- Desde 0.2.5, la primera vez que se abre Kuruf copia los datos de la carpeta de las versiones anteriores
+  (`%APPDATA%\AsistenteVoz` o `~/.config/asistente-voz`) a la nueva. La carpeta anterior no se borra: se puede
+  borrar a mano.
+- Versión portable para pendrive (desde 0.2.4): en la carpeta `datos`, junto a `Kuruf.exe`, en el mismo
+  pendrive. En ese modo Kuruf no escribe nada en el computador donde lo usas: nada en `%APPDATA%`, nada en
   el registro de Windows, no se inicia al encender y no guarda claves en el Administrador de credenciales. Para
-  borrar tus datos, borra la carpeta `datos` (o usa el botón "Desinstalar el asistente" de la configuración).
+  borrar tus datos, borra la carpeta `datos` (o usa el botón "Desinstalar Kuruf" de la configuración).
 
 ## La contraseña del equipo
 
 Antes de dar permiso para usar tus carpetas personales o una carpeta nueva, el
 asistente te pide confirmar con la contraseña del equipo. Esa contraseña la
 escribes en la ventana propia de Windows (o de Linux) y **la revisa el sistema
-operativo**. El asistente no la guarda, no la anota en ningún registro ni la envía
+operativo**. Kuruf no la guarda, no la anota en ningún registro ni la envía
 a ningún lado.
 
 ## Internet
@@ -67,7 +71,7 @@ a ningún lado.
 - Las **claves** de inteligencias artificiales, si las escribes, se guardan cifradas
   en el Administrador de credenciales de Windows (o el llavero de Linux), nunca en
   config.ini. Hoy la conexión con IA está preparada pero no conectada.
-- Para saber si hay conexión, el asistente le pregunta a Windows, sin enviar nada.
+- Para saber si hay conexión, Kuruf le pregunta a Windows, sin enviar nada.
 - Si más adelante conectas una IA por internet (opción de la configuración), lo
   que le pidas a esa IA se enviará a la empresa que elijas, con sus propias reglas
   de privacidad. Esa opción viene apagada.
@@ -93,7 +97,7 @@ tu computador, puedes hacerlo tú mismo:
 
 ## Niños, niñas y adolescentes
 
-El asistente no pide la edad ni datos especiales. Si lo usa una persona menor de
+Kuruf no pide la edad ni datos especiales. Si lo usa una persona menor de
 edad, se recomienda marcar el computador como compartido o no dar el nombre.
 
 ## Cambios a esta política

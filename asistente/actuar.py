@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Actuar: ejecuta cada orden y devuelve qué decir.
@@ -564,7 +564,7 @@ class Acciones:
     accion_agenda_borrar_ultimo = accion_agenda_borrar
 
     def accion_agenda_exportar(self, intencion, confirmado):
-        carpeta = Path(carpeta_windows("Documents")) / "Asistente de voz"
+        carpeta = Path(carpeta_windows("Documents")) / "Kuruf"
         ruta = carpeta / "agenda.ics"
 
         def hacer():
@@ -572,7 +572,7 @@ class Acciones:
             self.agenda.exportar_ics(ruta)
 
         self._hacer("agenda_exportar", str(ruta), hacer)
-        return Resultado(confirmacion=f"Guardé la agenda en Documentos, carpeta Asistente de voz, archivo "
+        return Resultado(confirmacion=f"Guardé la agenda en Documentos, carpeta Kuruf, archivo "
                                       f"agenda punto ics, con {len(self.agenda.eventos)} eventos.",
                          importante=True)
 
@@ -673,6 +673,10 @@ class Acciones:
     def accion_tutorial(self, intencion, confirmado):
         self._hacer("tutorial", "", self.nucleo.al_abrir_tutorial)
         return Resultado()
+
+    def accion_nombre(self, intencion, confirmado):
+        """Nuevo en 0.2.5: "cómo te llamas" / "quién eres"."""
+        return Resultado(respuesta=t("actuar.nombre"))
 
     # ---------------------------------------------------------- nivel 3
 

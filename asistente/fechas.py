@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Fechas entendidas de forma general (version-0.2.3.md, "Posdata de Panky").
@@ -341,7 +341,7 @@ def responder(texto, hoy=None):
     """Respuesta a una pregunta sobre fechas, o None si no es una pregunta de fechas."""
     hoy = hoy or datetime.date.today()
     t = palabras_a_cifras(texto)
-    t = re.sub(r"^(?:oye |dime |me dices |me puedes decir |sabes |asistente )+", "", t)
+    t = re.sub(r"^(?:oye |dime |me dices |me puedes decir |sabes |asistente |kuruf )+", "", t)
     t = re.sub(r" (?:por favor|porfa)$", "", t)
     try:
         for funcion in (_feriados, _faltan, _entre, _edad, _dia_de_semana, _que_fecha, _sueltas):

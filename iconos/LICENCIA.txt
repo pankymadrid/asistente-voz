@@ -1,0 +1,20 @@
+ÍCONOS DE KURUF (letra K)
+
+Licencia elegida: CC0 1.0 Universal (dominio público).
+https://creativecommons.org/publicdomain/zero/1.0/deed.es
+
+Los íconos de esta carpeta son del proyecto. Se crearon con el programa
+herramientas\crear_iconos.py, que dibuja la letra K con tres figuras geométricas
+(sin usar ninguna fuente tipográfica, así que no dependen de la licencia de una
+fuente). Cualquiera puede copiarlos, cambiarlos y usarlos, sin pedir permiso.
+
+Se eligió CC0 porque es lo más simple para una imagen tan sencilla. El programa
+crear_iconos.py sigue con la licencia del proyecto (GPL 2 o posterior).
+
+Archivos:
+  kuruf-negra.png    K negra sobre transparente, 256 px (fondos claros). Original.
+  kuruf-blanca.png   K blanca sobre transparente, 256 px (fondos oscuros y alto contraste). Original.
+  kuruf-NN.png       K negra con borde blanco fino, en 16 a 256 px (Linux).
+  kuruf.ico          K negra con borde blanco: programa, instalador y accesos directos.
+  kuruf-negra.ico    Bandeja de Windows con tema claro.
+  kuruf-blanca.ico   Bandeja de Windows con tema oscuro o alto contraste.

@@ -1,7 +1,10 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
-"""Asistente de voz accesible: escucha, entiende, actúa y habla."""
+"""Kuruf, asistente de voz accesible: escucha, entiende, actúa y habla.
 
-VERSION = "0.2.4"
-NOMBRE = "Asistente de voz"
+Kuruf es un nombre provisorio (desde 0.2.5): viene del mapudungun "kürüf", viento.
+El paquete de Python sigue llamándose "asistente"."""
+
+VERSION = "0.2.5"
+NOMBRE = "Kuruf"

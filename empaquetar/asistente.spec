@@ -1,5 +1,5 @@
 # -*- mode: python -*-
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 #
@@ -7,8 +7,8 @@
 # No usar directo: lo llama empaquetar\construir_windows.py.
 #
 # Crea dos ejecutables que comparten todo lo demás:
-#   AsistenteVoz.exe        el asistente, sin consola
-#   AsistenteVoz-texto.exe  el modo texto, con consola (para probar)
+#   Kuruf.exe        Kuruf (nombre provisorio desde 0.2.5), sin consola
+#   Kuruf-texto.exe  el modo texto, con consola (para probar)
 # Los datos (modelo, sonidos, ordenes.ini, licencias...) los copia
 # construir_windows.py al lado de los .exe.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 PROYECTO = Path(SPECPATH).parent
-ICONO = str(PROYECTO / "empaquetar" / "asistente.ico")
+ICONO = str(PROYECTO / "iconos" / "kuruf.ico")  # 0.2.5: la letra K
 VERSION = str(PROYECTO / "construccion" / "version_windows.txt")
 
 a = Analysis(
@@ -27,7 +27,10 @@ a = Analysis(
     # dateparser (0.2.3) carga sus idiomas y zonas horarias al usarse: hay que incluirlos.
     datas=collect_data_files("dateparser") + collect_data_files("tzdata"),
     hiddenimports=["win32timezone", "win32cred", *collect_submodules("dateparser"), "tzlocal", "regex"],
-    excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib"],
+    # 0.2.5: win32ui (Pythonwin, ventanas MFC) no se usa y es lo único que pedía mfc140u.dll,
+    # que no viene en un Windows limpio. Sin él no hace falta instalar el Visual C++ Redistributable:
+    # vcruntime140.dll, vcruntime140_1.dll y msvcp140.dll ya van dentro del programa.
+    excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib", "PIL", "win32ui", "pythonwin", "win32uiole", "dde"],
     noarchive=False,
 )
 
@@ -47,12 +50,12 @@ pyz = PYZ(a.pure)
 
 asistente = EXE(
     pyz, [s for s in a.scripts if s[0] != "modo_texto"],
-    exclude_binaries=True, name="AsistenteVoz", console=False,
+    exclude_binaries=True, name="Kuruf", console=False,
     icon=ICONO, version=VERSION, contents_directory=".",
 )
 texto = EXE(
     pyz, [s for s in a.scripts if s[0] != "iniciar"],
-    exclude_binaries=True, name="AsistenteVoz-texto", console=True,
+    exclude_binaries=True, name="Kuruf-texto", console=True,
     icon=ICONO, version=VERSION, contents_directory=".",
 )
-coll = COLLECT(asistente, texto, a.binaries, a.datas, name="AsistenteVoz")
+coll = COLLECT(asistente, texto, a.binaries, a.datas, name="Kuruf")

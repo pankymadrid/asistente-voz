@@ -1,7 +1,7 @@
-Asistente de voz: qué puede hacer en tu computador
-====================================================
+Kuruf (asistente de voz): qué puede hacer en tu computador
+===========================================================
 
-Antes de instalar, lee lo que el asistente puede hacer. Puedes cambiar casi
+Antes de instalar, lee lo que Kuruf puede hacer. Puedes cambiar casi
 todo después, en la configuración.
 
 1. Escuchar el micrófono SOLO mientras mantienes apretada la tecla para hablar
@@ -16,7 +16,7 @@ todo después, en la configuración.
 4. Leer y abrir carpetas permitidas: tus carpetas personales (Documentos,
    Escritorio, Descargas, Música, Imágenes y Videos) y las que tú agregues.
    La primera vez te pide confirmar con la contraseña del equipo, que revisa
-   Windows: el asistente nunca la ve ni la guarda.
+   Windows: Kuruf nunca la ve ni la guarda.
 
 5. Escribir en la ventana activa el texto que le dictas, solo después de que
    lo confirmas.
@@ -44,5 +44,5 @@ todo después, en la configuración.
     queda en la carpeta "datos" del pendrive: no escribe nada en el
     computador donde lo usas.
 
-El asistente es software libre (licencia GPL 2 o posterior) y se entrega sin
+Kuruf es software libre (licencia GPL 2 o posterior) y se entrega sin
 ninguna garantía. Las donaciones son voluntarias y nunca bloquean ninguna función.

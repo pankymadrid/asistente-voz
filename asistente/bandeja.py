@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Programa en segundo plano: ícono en el área de notificación, teclado global
@@ -13,7 +13,7 @@ import wx.adv
 
 import time
 
-from . import NOMBRE, VERSION, atajos, inicio_automatico, lectores, textos, tutorial
+from . import NOMBRE, VERSION, atajos, icono_tema, inicio_automatico, lectores, textos, tutorial
 from . import configuracion as cfg
 from . import ventanas_herramientas as herramientas
 from .configuracion import DOBLE_TOQUE, carpeta_datos
@@ -34,24 +34,38 @@ ID_TUTORIAL = wx.NewIdRef()
 ESPERA_SALUDO_MS = 60000  # el tutorial al iniciar espera el saludo hasta un minuto
 
 
-def crear_icono():
-    """Dibuja el ícono: un círculo azul con una A blanca."""
+REVISAR_TEMA_MS = 3000  # cada cuánto se revisa si cambió el tema de Windows (0.2.5)
+
+
+def _dibujar_k():
+    """Respaldo si falta la carpeta iconos: una K negra sobre blanco, dibujada aquí."""
     bmp = wx.Bitmap(32, 32, 32)
     dc = wx.MemoryDC(bmp)
-    dc.SetBackground(wx.Brush(wx.Colour(0, 0, 0)))
+    dc.SetBackground(wx.Brush(wx.Colour(255, 255, 255)))
     dc.Clear()
-    dc.SetBrush(wx.Brush(wx.Colour(20, 90, 200)))
-    dc.SetPen(wx.Pen(wx.Colour(20, 90, 200)))
-    dc.DrawCircle(16, 16, 15)
-    dc.SetTextForeground(wx.Colour(255, 255, 255))
-    dc.SetFont(wx.Font(16, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD))
-    ancho, alto = dc.GetTextExtent("A")
-    dc.DrawText("A", (32 - ancho) // 2, (32 - alto) // 2)
+    dc.SetTextForeground(wx.Colour(0, 0, 0))
+    dc.SetFont(wx.Font(20, wx.FONTFAMILY_SWISS, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_BOLD))
+    ancho, alto = dc.GetTextExtent("K")
+    dc.DrawText("K", (32 - ancho) // 2, (32 - alto) // 2)
     dc.SelectObject(wx.NullBitmap)
-    bmp.SetMaskColour(wx.Colour(0, 0, 0))
     icono = wx.Icon()
     icono.CopyFromBitmap(bmp)
     return icono
+
+
+def crear_icono(archivo=None):
+    """Ícono de la bandeja (0.2.5): la K blanca o negra según el tema de Windows."""
+    archivo = archivo or icono_tema.archivo_actual()
+    try:
+        if archivo.exists():
+            paquete = wx.IconBundle(str(archivo), wx.BITMAP_TYPE_ICO)
+            lado = icono_tema.tamano_bandeja()
+            icono = paquete.GetIcon(wx.Size(lado, lado), wx.IconBundle.FALLBACK_NEAREST_LARGER)
+            if icono.IsOk():
+                return icono
+    except Exception:
+        log.exception("No se pudo cargar el ícono %s", archivo)
+    return _dibujar_k()
 
 
 def traer_al_frente(ventana):
@@ -75,7 +89,12 @@ class IconoBandeja(wx.adv.TaskBarIcon):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        self.SetIcon(crear_icono(), f"{NOMBRE} {VERSION}")
+        self.archivo_icono = icono_tema.archivo_actual()
+        self.SetIcon(crear_icono(self.archivo_icono), f"{NOMBRE} {VERSION}")
+        # 0.2.5: si cambia el tema (claro, oscuro o alto contraste), cambia la K.
+        self.reloj_tema = wx.Timer()
+        self.reloj_tema.Bind(wx.EVT_TIMER, self.revisar_tema)
+        self.reloj_tema.Start(REVISAR_TEMA_MS)
         self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, lambda e: app.abrir_configuracion())
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_configuracion(), id=ID_CONFIG)
         self.Bind(wx.EVT_MENU, lambda e: app.nucleo.enviar("texto", "ayuda"), id=ID_AYUDA)
@@ -83,6 +102,16 @@ class IconoBandeja(wx.adv.TaskBarIcon):
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_consola(), id=ID_CONSOLA)
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_ayuda(), id=ID_CONTACTO)
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_tutorial(), id=ID_TUTORIAL)
+
+    def revisar_tema(self, evento=None):
+        try:
+            archivo = icono_tema.archivo_actual()
+            if archivo != self.archivo_icono:
+                log.info("Cambió el tema de Windows: ícono %s", archivo.name)
+                self.archivo_icono = archivo
+                self.SetIcon(crear_icono(archivo), f"{NOMBRE} {VERSION}")
+        except Exception:
+            log.exception("No se pudo revisar el tema")
 
     def CreatePopupMenu(self):
         menu = wx.Menu()
@@ -229,7 +258,7 @@ class AppAsistente(wx.App):
 
     def primer_inicio(self):
         n = self.nucleo
-        n.enviar("decir", "Bienvenida al asistente de voz.")
+        n.enviar("decir", "Bienvenida a Kuruf, tu asistente de voz.")
         dialogo = Perfil(self.marco, n.config, primera_vez=True)
         wx.CallAfter(traer_al_frente, dialogo)
         try:
@@ -364,6 +393,7 @@ class AppAsistente(wx.App):
         self.gancho.detener()
         self.nucleo.detener()
         self.nucleo.voz.esperar(3)
+        self.icono.reloj_tema.Stop()
         self.icono.RemoveIcon()
         self.icono.Destroy()
         self.marco.Destroy()

@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Guardar claves cifradas con el sistema, nunca en texto plano.
@@ -19,7 +19,7 @@ import sys
 
 log = logging.getLogger(__name__)
 
-PREFIJO = "AsistenteVoz"
+PREFIJO = "AsistenteVoz"  # 0.2.5: se mantiene con el nombre Kuruf, para no perder las claves ya guardadas
 
 
 class SinLlavero(Exception):
@@ -40,7 +40,7 @@ def guardar(tipo, nombre, secreto):
             "UserName": nombre,
             "CredentialBlob": secreto,
             "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
-            "Comment": "Clave guardada por el Asistente de voz",
+            "Comment": "Clave guardada por Kuruf (asistente de voz)",
         }, 0)
         return
     if not shutil.which("secret-tool"):

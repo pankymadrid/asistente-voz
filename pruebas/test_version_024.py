@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Pruebas de lo nuevo en la versión 0.2.4 (version-0.2.4.md): idioma (español e
@@ -66,7 +66,7 @@ class PruebaVersion(unittest.TestCase):
     def test_version(self):
         from asistente import VERSION
 
-        self.assertEqual(VERSION, "0.2.4")
+        self.assertRegex(VERSION, r"^0\.2\.[4-9]$")  # 0.2.5 sube la versión
 
 
 # ---------------------------------------------------------------- idioma
@@ -94,9 +94,9 @@ class PruebaIdioma(unittest.TestCase):
         self.assertEqual(c.get("general", "idioma"), "es")
 
     def test_textos_en_los_dos_idiomas(self):
-        self.assertEqual(textos.t("nucleo.listo"), "Asistente listo.")
+        self.assertEqual(textos.t("nucleo.listo"), "Kuruf listo.")
         with EnIdioma("en"):
-            self.assertEqual(textos.t("nucleo.listo"), "Assistant ready.")
+            self.assertEqual(textos.t("nucleo.listo"), "Kuruf ready.")
             self.assertEqual(textos.t("nucleo.no_conozco", texto="x"), "I heard: x. I don't know that command.")
             self.assertEqual(textos.tecla("control_derecho"), "Right Control")
         self.assertEqual(textos.tecla("control_derecho"), "Control derecho")
@@ -158,7 +158,7 @@ class PruebaIdioma(unittest.TestCase):
             self.assertTrue(n.voz.dichos[-1].startswith("It's "), n.voz.dichos[-1])
             n.procesar_escrito("bla bla bla")
             self.assertIn("I don't know that command", n.voz.dichos[-1])
-            self.assertEqual(n.saludo_inicial(), "Assistant ready.")
+            self.assertEqual(n.saludo_inicial(), "Kuruf ready.")
             self.assertEqual(n.despedida(), "Goodbye.")
 
     def test_cambiar_idioma(self):
@@ -206,7 +206,7 @@ class PruebaPortable(unittest.TestCase):
     def test_sin_portable_ini_usa_appdata(self):
         self.assertFalse(cfg.es_portable())
         if EN_WINDOWS:
-            self.assertEqual(cfg.carpeta_datos(), self.appdata / "AsistenteVoz")
+            self.assertEqual(cfg.carpeta_datos(), self.appdata / "Kuruf")  # 0.2.5
 
     def test_carpeta_datos_junto_al_programa(self):
         (self.carpeta / "portable.ini").write_text("[portable]\n", encoding="utf-8")
@@ -302,7 +302,7 @@ class PruebaDesinstalar(unittest.TestCase):
             self.assertFalse(self.vh.desinstalar(None, self.c, None, hechos.append))
         pregunta.assert_called_once()
         texto, titulo, si, no = pregunta.call_args[0][1:5]
-        self.assertEqual(texto, "¿Seguro que quieres desinstalar el asistente?")
+        self.assertEqual(texto, "¿Seguro que quieres desinstalar Kuruf?")
         hablada = pregunta.call_args[0][7]
         self.assertIn("Control derecho más Enter para aceptar, Control derecho más Escape para cancelar", hablada)
         popen.assert_not_called()
@@ -318,7 +318,7 @@ class PruebaDesinstalar(unittest.TestCase):
                 mock.patch.object(self.vh.subprocess, "Popen") as popen:
             self.assertTrue(self.vh.desinstalar(None, self.c, None, hechos.append))
         popen.assert_called_once_with([str(ruta)])
-        self.assertEqual(hechos, ["Cierro el asistente para que se pueda desinstalar."])
+        self.assertEqual(hechos, ["Cierro Kuruf para que se pueda desinstalar."])
 
     def test_portable_ofrece_borrar_datos(self):
         hechos = []
@@ -353,16 +353,16 @@ class PruebaDesinstalar(unittest.TestCase):
 
         v = VentanaConfiguracion(None, self.c)
         etiquetas = [h.GetLabel() for h in v.panel.GetChildren()]
-        self.assertIn("&Desinstalar el asistente...", etiquetas)
+        self.assertIn("&Desinstalar Kuruf...", etiquetas)
         i_ayuda = etiquetas.index("Ayuda y contacto (F1)...")
-        self.assertEqual(etiquetas[i_ayuda + 1], "&Desinstalar el asistente...")  # justo después
+        self.assertEqual(etiquetas[i_ayuda + 1], "&Desinstalar Kuruf...")  # justo después
         with mock.patch("asistente.ventanas_herramientas.desinstalar") as desinstalar:
             v._desinstalar(None)
         desinstalar.assert_called_once()  # la misma función que en Ayuda y contacto
         v.Destroy()
         with EnIdioma("en"):
             v = VentanaConfiguracion(None, self.c)
-            self.assertIn("&Uninstall the assistant...", [h.GetLabel() for h in v.panel.GetChildren()])
+            self.assertIn("&Uninstall Kuruf...", [h.GetLabel() for h in v.panel.GetChildren()])
             v.Destroy()
 
     def test_sigue_en_ayuda_y_contacto(self):
@@ -381,10 +381,10 @@ class PruebaTutorial(unittest.TestCase):
     def test_texto_con_los_atajos_configurados(self):
         c = config_nueva()
         texto = tutorial.texto_completo(c)
-        self.assertTrue(texto.startswith("Bienvenido al asistente de voz."))
+        self.assertTrue(texto.startswith("Bienvenido a Kuruf, tu asistente de voz."))
         for frase in ("Control derecho más F12 abre la consola", "Control derecho más F11 te dice qué programa",
                       "Control derecho más R lee recomendaciones", "Control derecho más T abre de nuevo este tutorial",
-                      "Control derecho más Shift más Q cierra el asistente", "Prueba ahora diciendo: hola",
+                      "Control derecho más Shift más Q cierra Kuruf", "Prueba ahora diciendo: hola",
                       "Los atajos se pueden cambiar en la configuración"):
             self.assertIn(frase, texto)
         # Si la persona cambió un atajo, el tutorial dice el nuevo.
@@ -400,7 +400,7 @@ class PruebaTutorial(unittest.TestCase):
     def test_tutorial_en_ingles(self):
         with EnIdioma("en"):
             texto = tutorial.texto_completo(config_nueva())
-        self.assertTrue(texto.startswith("Welcome to the voice assistant."))
+        self.assertTrue(texto.startswith("Welcome to Kuruf, your voice assistant."))
         self.assertIn("Right Control plus F12 opens the console", texto)
         self.assertIn("Right Control plus T opens this tutorial again", texto)
 
@@ -481,7 +481,7 @@ class PruebaTutorial(unittest.TestCase):
         self.assertFalse(n.saludo_dicho.is_set())
         n.manejar("listo")
         self.assertTrue(n.saludo_dicho.is_set())
-        self.assertEqual(abierto, [["Asistente listo."]])  # el saludo ya se dijo
+        self.assertEqual(abierto, [["Kuruf listo."]])  # el saludo ya se dijo
 
     def test_practicar(self):
         n = nuevo_nucleo()

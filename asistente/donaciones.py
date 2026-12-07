@@ -1,4 +1,4 @@
-# Asistente de voz accesible
+# Kuruf, asistente de voz accesible (nombre provisorio)
 # Copyright (C) 2026 Punky y colaboradores
 # Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
 """Donaciones y códigos de agradecimiento (ver instalador-y-primer-inicio.md).
@@ -36,7 +36,7 @@ DIAS_ENTRE_PEDIDOS = 30
 ARCHIVO_CODIGO_INSTALADOR = "codigo-instalador.txt"
 
 TEXTO_PEDIR = (
-    "El Asistente de voz es gratuito y libre, y lo seguirá siendo. "
+    "Kuruf es gratuito y libre, y lo seguirá siendo. "
     "Si te sirve y puedes, ayúdanos con un donativo para seguir mejorándolo. "
     "Donar es voluntario: nunca se bloquea ninguna función.")
 TEXTO_AGRADECER = (
