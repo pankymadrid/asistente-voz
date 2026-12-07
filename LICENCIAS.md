@@ -99,6 +99,22 @@ Notas:
 - **Chistes, letras y grabaciones:** no se copió ningún chiste, letra ni grabación de nadie. Los dos audios del canto (sonidos/canto/canto-3.wav y canto-4.wav) son melodías originales generadas con fórmulas.
 - **Calendarios e inteligencias artificiales:** solo se preparó la ventana; no se usa ninguna biblioteca ni API de Google, Microsoft, Apple, DeepSeek, Hugging Face u otros. Al conectarlos habrá que revisar sus condiciones de uso.
 
+### Nuevo en la versión 0.2.4: inglés y versión portable
+
+Revisado el 7 de diciembre de 2026.
+
+| Pieza | Versión | Licencia | ¿Va dentro de lo que se distribuye? |
+|---|---|---|---|
+| Modelo vosk-model-small-en-us-0.15 (reconocimiento de voz en inglés) | 0.15 | Apache 2.0 (tabla de modelos de alphacephei.com/vosk/models) | Sí, en la carpeta modelos (unos 40 MB comprimido, 68 MB descomprimido). Descargado de https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip; SHA-256 del zip: 30F26242C4EB449F948E42CB302DD7A686CB29A3423A8367F99FF41780942498. El zip se revisó (sin archivos dañados) y el modelo carga bien |
+| Instalador de NVDA 2026.3.2 en la versión portable | 2026.3.2 | GPL 2 o posterior | Sí, sin cambios, en la carpeta NVDA del pendrive, junto con su licencia (licencia-NVDA.txt). Igual que en el instalador, se ofrece tal cual lo publica NV Access |
+| Textos en inglés (textos_en.ini y ordenes_en.ini) | — | Escritos por el proyecto: GPL 2 o posterior | Sí |
+| Mensajes en inglés de Inno Setup (Default.isl) | 7 | Licencia de Inno Setup (ver licencias\InnoSetup-licencia.txt) | Sí, dentro del instalador |
+
+Notas:
+
+- **Apache 2.0 del modelo en inglés:** permite distribuirlo, también con fines comerciales, con la licencia (licencias\Apache-2.0.txt) y el crédito a Alpha Cephei. Ya están.
+- **NVDA en el pendrive:** al distribuir NVDA hay que dar acceso a su código fuente (GPL). Como no se cambia, basta con indicar dónde está: https://github.com/nvaccess/nvda (también lo dice licencia-NVDA.txt).
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |
@@ -196,7 +212,7 @@ El asistente usa o se inspira en estos proyectos libres. Gracias a sus autores.
   - Tomamos como referencia sus comandos, su configuración y su inicio automático.
 - **Orca.** Proyecto GNOME; copyright de Sun Microsystems, Igalia S.L. y colaboradores. LGPL 2.1 o posterior. https://orca.gnome.org — https://gitlab.gnome.org/GNOME/orca
   - Tomamos como referencia sus comandos, su control remoto por D-Bus y sus extensiones.
-- **Vosk y el modelo pequeño en español.** De Alpha Cephei y AC Technologies LLC. Apache 2.0. https://alphacephei.com/vosk
+- **Vosk y los modelos pequeños en español y en inglés (desde 0.2.4).** De Alpha Cephei y AC Technologies LLC. Apache 2.0. https://alphacephei.com/vosk
   - Incluye Kaldi y OpenFST, ambos Apache 2.0.
 - **PortAudio.** De Ross Bencina, Phil Burk y colaboradores. MIT.
 - **sounddevice.** De Matthias Geier. MIT.

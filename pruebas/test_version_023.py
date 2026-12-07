@@ -45,7 +45,7 @@ def dice(n, frase):
 
 class PruebaVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "0.2.3")
+        self.assertTrue(VERSION >= "0.2.3")  # desde 0.2.4 la versión sube; ver test_version_024.py
 
 
 class PruebaNumeros(unittest.TestCase):
@@ -336,7 +336,8 @@ class PruebaAtajos(unittest.TestCase):
     def test_mapa_por_defecto(self):
         d = self.detector()
         self.assertEqual(d.atajos, {0x7A: "atajo_titulo", 0x7B: "atajo_consola", 0x2D: "atajo_configuracion",
-                                    0x52: "atajo_recomendaciones", VK_ESCAPE: "atajo_cerrar"})
+                                    0x52: "atajo_recomendaciones", VK_ESCAPE: "atajo_cerrar",
+                                    0x54: "atajo_tutorial"})  # Control derecho + T, nuevo en 0.2.4
 
     def test_tecla_de_nvda(self):
         self.assertEqual(atajos.tecla_configuracion_automatica({"bloq_mayus", "insert"}), "insert")
@@ -393,9 +394,10 @@ class PruebaAtajos(unittest.TestCase):
         n.manejar("tecla", "atajo_configuracion")
         self.assertEqual(abiertos, ["consola"])
         self.assertTrue(n.configuracion_abierta)
-        with mock.patch("asistente.lectura.titulo", return_value="Documento - Bloc de notas"):
+        # Desde 0.2.4, F11 dice también el nombre del programa.
+        with mock.patch("asistente.lectura.donde", return_value=("Bloc de notas", "Documento - Bloc de notas")):
             n.manejar("tecla", "atajo_titulo")
-        self.assertEqual(n.voz.dichos[-1], "Documento - Bloc de notas")
+        self.assertEqual(n.voz.dichos[-1], "Bloc de notas: Documento - Bloc de notas")
         n.manejar("tecla", "atajo_recomendaciones")
         self.assertIn("Control derecho más F11", n.voz.dichos[-1])
         n.manejar("tecla", "atajo_recomendaciones")

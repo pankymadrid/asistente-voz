@@ -1,10 +1,10 @@
 # Asistente de voz accesible
 
-Asistente de voz en español, pensado desde el principio para personas ciegas o con baja visión.
+Asistente de voz en español (y desde la 0.2.4 también en inglés), pensado desde el principio para personas ciegas o con baja visión.
 Funciona con NVDA en Windows y con Orca en Linux, solo con teclado y voz, y **sin enviar tu voz a internet**:
 la voz se convierte en texto dentro de tu computador, con Vosk.
 
-Versión actual: **0.2.3** (en pruebas).
+Versión actual: **0.2.4** (en pruebas).
 
 ## Cómo se usa
 
@@ -12,12 +12,16 @@ Versión actual: **0.2.3** (en pruebas).
   chasquido y el asistente escucha mientras la tecla esté apretada.
 - **Un toque** en Control derecho calla al asistente.
 - **Atajos con Control derecho** (se pueden cambiar en la configuración):
-  - F11: lee el nombre de la ventana.
+  - F11: dice el programa y el nombre de la ventana (por ejemplo "Brave: Gmail").
   - F12: abre una consola para escribir órdenes.
   - Insert (o Bloq Mayús, si NVDA usa Insert): abre la configuración.
   - R: lee recomendaciones y órdenes.
   - Escape: cancela lo que esté esperando o pregunta si quieres cerrar.
-- Di **"ayuda"** para escuchar las órdenes.
+  - T: abre el tutorial con los comandos básicos.
+- Di **"ayuda"** para escuchar las órdenes, o **"tutorial"** para el tutorial.
+- El **tutorial** se abre al instalar y cada vez que arranca el asistente, hasta que marques
+  "No volver a mostrar este tutorial al iniciar".
+- **Idioma:** español o inglés. Se elige al instalar (o en la configuración, "Idioma / Language").
 
 ## Qué puede hacer
 
@@ -34,9 +38,12 @@ calendarios (Google Calendar, Outlook, iCloud y CalDAV).
 
 ## Instalar
 
-- **Windows:** descarga el instalador `AsistenteVoz-0.2.3-instalador.exe` y ábrelo con doble clic. El instalador
-  habla. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
+- **Windows:** descarga el instalador `AsistenteVoz-0.2.4-instalador.exe` y ábrelo con doble clic. El instalador
+  habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
   "Más información" y luego "Ejecutar de todas formas".
+- **Windows portable (pendrive):** descomprime `AsistenteVoz-0.2.4-portable.zip` en el pendrive y abre
+  `AsistenteVoz.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
+  borra la carpeta.
 - **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete .deb.
 
 ## Probar desde el código
@@ -47,7 +54,7 @@ python -m venv .venv
 .venv\Scripts\python.exe iniciar.pyw
 ```
 
-El modelo de Vosk (vosk-model-small-es-0.42) va en la carpeta `modelos/`; no se sube a GitHub por su tamaño.
+Los modelos de Vosk (vosk-model-small-es-0.42 y, para el inglés, vosk-model-small-en-us-0.15) van en la carpeta `modelos/`; no se sube a GitHub por su tamaño.
 Para probar sin micrófono: `iniciar-modo-texto.bat`. Pruebas automáticas:
 
 ```

@@ -12,6 +12,7 @@ Por defecto (version-0.2.3.md):
   - Control derecho + R: lee recomendaciones y órdenes (otra vez R lee más).
   - Control derecho + Escape: si hay una pregunta o un dictado esperando, lo
     cancela; si no, abre la ventana para cerrar el asistente ("¿Seguro?").
+  - Control derecho + T: abre el tutorial (nuevo en 0.2.4).
 Todos se cambian en la configuración. Solo se toma el Control derecho: con el
 Control izquierdo, las teclas siguen haciendo lo de siempre en cada programa.
 """
@@ -47,6 +48,8 @@ ATAJOS = {
     "configuracion": ("Abrir la configuración", "auto"),
     "recomendaciones": ("Leer recomendaciones y órdenes", "r"),
     "cerrar": ("Cerrar el asistente (pregunta antes; si hay algo esperando, lo cancela)", "escape"),
+    # Nuevo en 0.2.4.
+    "tutorial": ("Abrir el tutorial", "t"),
 }
 OPCIONES = {"auto": "Automática: Insert, o Bloq Mayús si NVDA usa Insert",
             **{k: v[0] for k, v in TECLAS.items()}}
@@ -154,11 +157,36 @@ def mapa(config, teclas_lector=None):
     return resultado
 
 
-def describir(config, nombre_tecla="Control derecho", teclas_lector=None):
+def descripcion(atajo):
+    """Descripción del atajo en el idioma elegido."""
+    from .textos import t
+
+    return t(f"atajo.{atajo}", ATAJOS[atajo][0])
+
+
+def nombre_tecla(tecla):
+    """Nombre de una tecla en el idioma elegido: 'F11', 'Barra espaciadora' o 'Space bar'."""
+    from .textos import t
+
+    return t(f"tecla.{tecla}", TECLAS[tecla][0])
+
+
+def combinacion(config, atajo, nombre_tecla_asistente="Control derecho", teclas_lector=None):
+    """'Control derecho más T' según lo configurado, o None si el atajo está desactivado."""
+    from .textos import t
+
+    tecla = tecla_de(config, atajo, teclas_lector)
+    if tecla == "desactivado" or tecla not in TECLAS:
+        return None
+    return t("atajo.combinacion", tecla=nombre_tecla_asistente, otra=nombre_tecla(tecla))
+
+
+def describir(config, nombre_tecla_asistente="Control derecho", teclas_lector=None):
     """Frases como 'Control derecho más F11: leer el nombre de la ventana'."""
     partes = []
-    for atajo, (descripcion, _) in ATAJOS.items():
-        tecla = tecla_de(config, atajo, teclas_lector)
-        if tecla != "desactivado":
-            partes.append(f"{nombre_tecla} más {TECLAS[tecla][0]}: {descripcion[0].lower()}{descripcion[1:]}")
+    for atajo in ATAJOS:
+        teclas = combinacion(config, atajo, nombre_tecla_asistente, teclas_lector)
+        if teclas:
+            d = descripcion(atajo)
+            partes.append(f"{teclas}: {d[0].lower()}{d[1:]}")
     return partes

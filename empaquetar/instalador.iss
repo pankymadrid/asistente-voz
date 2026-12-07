@@ -15,7 +15,15 @@
 ;   - F5 repite lo último que dijo, F6 lee el texto completo de la página y
 ;     Control lo calla. También está el botón "Repetir".
 ;
+; Versión 0.2.4: español o inglés. Lo primero es elegir el idioma, en una ventana
+; propia que también se lee en voz alta (la ventana de idioma de Inno Setup sale
+; antes de que corra el código, así que no se puede hacer hablar). Si se elige
+; English, el instalador se vuelve a abrir con /LANG=en. Todos los textos propios
+; están en [CustomMessages], con es. y en. El idioma elegido queda en
+; %APPDATA%\AsistenteVoz\idioma.txt; el asistente lo lee al iniciar y lo borra.
+;
 ; Pasos, en este orden:
+;   0. Idioma: Español o English (versión 0.2.4).
 ;   1. Bienvenida.
 ;   2. Solo si no hay lector de pantalla: instalar NVDA, activar el Narrador o
 ;      seguir sin lector de pantalla.
@@ -30,7 +38,7 @@
 ;      configuración). La elección queda en %APPDATA%\AsistenteVoz\instalacion.txt.
 ;  10. Código de agradecimiento (opcional).
 ;  11. Instalación.
-;  12. Pantalla final: "Hacer un donativo" y "Abrir el asistente ahora".
+;  12. Pantalla final: "Hacer un donativo" y "Abrir el asistente y el tutorial ahora".
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -66,7 +74,10 @@ DisableDirPage=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
 WizardStyle=modern
+; Decisión segura (0.2.4): la ventana de idioma es propia (ver ElegirIdioma), para que
+; se lea en voz alta. Por eso la de Inno Setup no se muestra, y sin /LANG va el español.
 ShowLanguageDialog=no
+LanguageDetectionMethod=none
 OutputDir={#Salida}
 OutputBaseFilename=AsistenteVoz-{#AppVersion}-instalador
 SetupIconFile=asistente.ico
@@ -82,10 +93,11 @@ CloseApplications=yes
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "escritorio"; Description: "Crear un ícono en el &escritorio"
-Name: "menuinicio"; Description: "Crear un ícono en el menú &Inicio"
+Name: "escritorio"; Description: "{cm:TareaEscritorio}"
+Name: "menuinicio"; Description: "{cm:TareaMenuInicio}"
 
 [Files]
 ; Primero lo que se usa mientras el instalador se muestra, para que salga al tiro
@@ -105,16 +117,185 @@ Name: "{autodesktop}\Asistente de voz"; Filename: "{app}\AsistenteVoz.exe"; Task
 Name: "{autoprograms}\Asistente de voz"; Filename: "{app}\AsistenteVoz.exe"; Tasks: menuinicio
 
 [Run]
-Filename: "{app}\AsistenteVoz.exe"; Description: "Abrir el asistente ahora"; Flags: postinstall nowait skipifsilent
+; 0.2.4: la casilla final abre el asistente y el tutorial.
+Filename: "{app}\AsistenteVoz.exe"; Parameters: "--tutorial"; Description: "{cm:AbrirTutorial}"; Flags: postinstall nowait skipifsilent
 
 [Messages]
 es.FinishedLabel=El asistente quedó instalado.%n%nPara anclarlo a la barra de tareas (Windows no deja que los programas lo hagan solos): abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".%n%nEl asistente es gratuito y libre. Si quieres apoyarlo, usa el botón "Hacer un donativo".
+en.FinishedLabel=The assistant is installed.%n%nTo pin it to the taskbar (Windows does not let programs do it themselves): open the Start menu, type Asistente de voz, press the Applications key and choose "Pin to taskbar".%n%nThe assistant is free software. If you want to support it, use the "Make a donation" button.
+
+[CustomMessages]
+; ---- Ventana de idioma: igual en los dos idiomas, porque todavía no se eligió.
+es.IdiomaTitulo=Idioma / Language
+en.IdiomaTitulo=Idioma / Language
+es.IdiomaTexto=Elige el idioma. Choose your language.
+en.IdiomaTexto=Elige el idioma. Choose your language.
+es.IdiomaHablado=Elige el idioma. Choose your language. Español o English. Flechas para cambiar y Enter para aceptar. Arrows to change, Enter to accept.
+en.IdiomaHablado=Elige el idioma. Choose your language. Español o English. Flechas para cambiar y Enter para aceptar. Arrows to change, Enter to accept.
+es.IdiomaAceptar=Aceptar / OK
+en.IdiomaAceptar=Aceptar / OK
+es.IdiomaSalir=Salir / Exit
+en.IdiomaSalir=Salir / Exit
+; ---- Tareas, casilla final y textos generales.
+es.TareaEscritorio=Crear un ícono en el &escritorio
+en.TareaEscritorio=Create a &desktop icon
+es.TareaMenuInicio=Crear un ícono en el menú &Inicio
+en.TareaMenuInicio=Create a &Start menu icon
+es.AbrirTutorial=Abrir el asistente y el tutorial ahora
+en.AbrirTutorial=Open the assistant and the tutorial now
+es.TextoAnclar=Windows 10 no deja que los programas se anclen solos a la barra de tareas. Para anclarlo a mano: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".
+en.TextoAnclar=Windows 10 does not let programs pin themselves to the taskbar. To pin it by hand: open the Start menu, type Asistente de voz, press the Applications key and choose "Pin to taskbar".
+es.NadaDicho=Todavía no he dicho nada.
+en.NadaDicho=I haven't said anything yet.
+es.TeclasSiNo=Aprieta Alt más S para sí, o Alt más N para no.
+en.TeclasSiNo=Press Alt plus Y for yes, or Alt plus N for no.
+es.TeclaSeguir=Aprieta Enter para seguir.
+en.TeclaSeguir=Press Enter to continue.
+es.Marcada=marcada
+en.Marcada=checked
+es.SinMarcar=sin marcar
+en.SinMarcar=not checked
+es.Abriendo=Abriendo el instalador del Asistente de voz.
+en.Abriendo=Opening the Voice assistant installer.
+; ---- Lo que se dice en cada página (%1 y %2 los completa el instalador).
+es.HablaBienvenida=Bienvenida al instalador del Asistente de voz, versión %1. Este instalador habla. Teclas: F5 repite lo último que dije, F6 lee todo el texto de la página, Control me calla y Tab recorre las opciones. Para seguir, aprieta Alt más S, el botón Siguiente. Para salir, aprieta Escape.
+en.HablaBienvenida=Welcome to the Voice assistant installer, version %1. This installer talks. Keys: F5 repeats the last thing I said, F6 reads the whole page, Control silences me and Tab moves through the options. To continue, press Alt plus N, the Next button. To exit, press Escape.
+es.HablaSinLector=Este computador no tiene lector de pantalla funcionando. Un lector de pantalla lee en voz alta todo lo que pasa en Windows. Hay tres opciones; elige con las flechas arriba y abajo. Uno: instalar NVDA, gratuito y libre; es la opción recomendada y ya está elegida. Dos: activar el Narrador de Windows ahora. Tres: seguir sin lector de pantalla; yo te iré leyendo cada paso. Después aprieta Alt más S, Siguiente.
+en.HablaSinLector=This computer has no screen reader running. A screen reader reads aloud everything that happens in Windows. There are three options; choose with the up and down arrows. One: install NVDA, free software; it is the recommended option and it is already chosen. Two: turn on Windows Narrator now. Three: continue without a screen reader; I will read each step to you. Then press Alt plus N, Next.
+es.HablaLicencia=Licencia. El asistente es software libre, con la licencia GPL 2 o posterior. Para escuchar la licencia completa, aprieta F6; dura varios minutos. Para seguir, marca la casilla Acepto la licencia con Alt más A, y luego aprieta Alt más S.
+en.HablaLicencia=License. The assistant is free software, under the GPL 2 or later license. To hear the whole license, press F6; it takes several minutes. To continue, check the box I accept the license with Alt plus A, and then press Alt plus N.
+es.HablaPermisos=Permisos: lo que el asistente puede hacer en tu computador. Para escucharlo completo, aprieta F6. Para seguir, marca la casilla Acepto los permisos con Alt más P, y luego aprieta Alt más S.
+en.HablaPermisos=Permissions: what the assistant can do on your computer. The text is in Spanish. To hear it all, press F6. To continue, check the box I accept the permissions with Alt plus P, and then press Alt plus N.
+es.HablaPrivacidad=Privacidad: qué datos usa el asistente y dónde quedan. No hay que aceptar nada. Para escucharla completa, aprieta F6. Para seguir, Alt más S.
+en.HablaPrivacidad=Privacy: what data the assistant uses and where it stays. The text is in Spanish. You do not have to accept anything. To hear it all, press F6. To continue, Alt plus N.
+es.HablaCopia=Guardar una copia. Este paso es opcional. El botón Guardar una copia en Documentos, con Alt más G, guarda la licencia, los permisos y la privacidad en Documentos, carpeta Asistente de voz. Para seguir, Alt más S.
+en.HablaCopia=Save a copy. This step is optional. The button Save a copy in Documents, with Alt plus S, saves the license, the permissions and the privacy policy in Documents, folder Asistente de voz. To continue, Alt plus N.
+es.HablaCarpeta=Carpeta de instalación: %1. Aquí no se pide permiso de administrador. Lo normal es dejarla así y apretar Alt más S. Para elegir otra, Alt más E, Examinar.
+en.HablaCarpeta=Installation folder: %1. No administrator permission is needed here. Usually you leave it as it is and press Alt plus N. To choose another one, Alt plus R, Browse.
+es.HablaAccesos=Accesos directos. Hay dos casillas: %1Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. %2 Para seguir, Alt más S.
+en.HablaAccesos=Shortcuts. There are two boxes: %1Move with the arrows and check or uncheck with the space bar. %2 To continue, Alt plus N.
+es.HablaTipo=Tipo de instalación. Hay dos opciones; elige con las flechas arriba y abajo. Uno: liviana, la recomendada. El diccionario, cuando preguntas qué significa una palabra, busca en internet, en Wikcionario. Dos: completa. Además deja preparado un diccionario sin internet, que se descarga después desde la configuración, del orden de 100 megabytes. %1 Para seguir, Alt más S.
+en.HablaTipo=Installation type. There are two options; choose with the up and down arrows. One: light, the recommended one. The dictionary, when you ask what a word means, searches the internet, in Wiktionary. Two: full. It also prepares a dictionary without internet, which is downloaded later from the settings, about 100 megabytes. The dictionary is in Spanish. %1 To continue, Alt plus N.
+es.TipoCompleta=Está elegida la completa.
+en.TipoCompleta=Full is chosen.
+es.TipoLiviana=Está elegida la liviana.
+en.TipoLiviana=Light is chosen.
+es.HablaCodigo=Código de agradecimiento, opcional. Si donaste o pagaste al descargar, escribe tu código o pégalo con Control más V. Si no tienes, déjalo vacío. Para seguir, Alt más S.
+en.HablaCodigo=Thank-you code, optional. If you donated or paid when downloading, type your code or paste it with Control plus V. If you have none, leave it empty. To continue, Alt plus N.
+es.HablaListo=Listo para instalar. Para escuchar el resumen, aprieta F6. Para instalar, aprieta Alt más I. Para volver atrás, Alt más A.
+en.HablaListo=Ready to install. To hear the summary, press F6. To install, press Alt plus I. To go back, Alt plus B.
+es.HablaPreparando=Preparando la instalación.
+en.HablaPreparando=Preparing the installation.
+es.HablaInstalando=Instalando. Espera un momento; te aviso cuando termine.
+en.HablaInstalando=Installing. Wait a moment; I will tell you when it is done.
+es.HablaFinal=Listo: el asistente quedó instalado. La casilla Abrir el asistente y el tutorial ahora está %1. El tutorial te enseña los comandos básicos. Para anclarlo a la barra de tareas: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla Aplicaciones y elige Anclar a la barra de tareas. Si quieres apoyar el proyecto, el botón Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.
+en.HablaFinal=Done: the assistant is installed. The box Open the assistant and the tutorial now is %1. The tutorial teaches you the basic commands. To pin it to the taskbar: open the Start menu, type Asistente de voz, press the Applications key and choose Pin to taskbar. If you want to support the project, the Make a donation button is at Alt plus D. To finish, press Enter, Finish.
+; ---- Lo que tiene el foco (sin lector de pantalla).
+es.FocoCasilla=%1, casilla %2. Se marca con la barra espaciadora.
+en.FocoCasilla=%1, check box %2. Check it with the space bar.
+es.FocoOpcion=%1, opción elegida. Las otras, con las flechas.
+en.FocoOpcion=%1, option chosen. The others, with the arrows.
+es.FocoItem=%1, casilla %2.
+en.FocoItem=%1, check box %2.
+es.FocoTexto=Texto de la página. Para escucharlo entero, aprieta F6; para callarme, Control.
+en.FocoTexto=Page text. To hear all of it, press F6; to silence me, Control.
+es.FocoResumen=Resumen de la instalación. Para escucharlo, aprieta F6.
+en.FocoResumen=Installation summary. To hear it, press F6.
+es.FocoCarpeta=Carpeta de instalación, campo para escribir: %1.
+en.FocoCarpeta=Installation folder, edit field: %1.
+es.FocoCodigo=Código de agradecimiento, campo para escribir. Es opcional: si no tienes, déjalo vacío.
+en.FocoCodigo=Thank-you code, edit field. It is optional: if you have none, leave it empty.
+es.FocoBoton=%1, botón.
+en.FocoBoton=%1, button.
+; ---- Páginas propias.
+es.SinLectorTitulo=Este computador no tiene lector de pantalla
+en.SinLectorTitulo=This computer has no screen reader
+es.SinLectorDescripcion=Un lector de pantalla lee en voz alta todo lo que pasa en Windows.
+en.SinLectorDescripcion=A screen reader reads aloud everything that happens in Windows.
+es.SinLectorTexto=No encontré NVDA, JAWS ni el Narrador funcionando. Elige una opción con las flechas y aprieta Siguiente. NVDA es gratuito y libre (licencia GPL 2 o posterior), de NV Access.
+en.SinLectorTexto=I did not find NVDA, JAWS or Narrator running. Choose an option with the arrows and press Next. NVDA is free software (GPL 2 or later license), by NV Access.
+es.OpcionNvda=&Instalar NVDA (recomendado, gratuito y libre)
+en.OpcionNvda=&Install NVDA (recommended, free software)
+es.OpcionNarrador=Activar el &Narrador de Windows ahora
+en.OpcionNarrador=Turn on Windows &Narrator now
+es.OpcionSeguir=Seguir sin lector de pan&talla (el instalador te va leyendo)
+en.OpcionSeguir=Continue without a screen &reader (the installer reads to you)
+es.AbrirNvda=Voy a abrir NVDA. En unos segundos empezará a hablar con su propia voz, y desde ahí NVDA leerá este instalador. NVDA abrirá su ventana de bienvenida: para dejarlo instalado, elige Instalar NVDA en este computador. Windows pedirá permiso de administrador y esa ventana no se puede leer: aprieta Windows más T, luego Fin, luego Enter y luego Alt más S. Cuando termines con NVDA, vuelve a este instalador con Alt más Tab.
+en.AbrirNvda=I am going to open NVDA. In a few seconds it will start talking with its own voice, and from then on NVDA will read this installer. NVDA will open its welcome window: to keep it installed, choose Install NVDA on this computer. Windows will ask for administrator permission and that window cannot be read: press Windows plus T, then End, then Enter and then Alt plus Y. When you are done with NVDA, come back to this installer with Alt plus Tab.
+es.NoNvda=No pude abrir NVDA. Puedes descargarlo después desde nvaccess.org.
+en.NoNvda=I could not open NVDA. You can download it later from nvaccess.org.
+es.ActivarNarrador=Voy a activar el Narrador de Windows. Desde ahora te leerá él. Para apagarlo después, aprieta Control más Windows más Enter.
+en.ActivarNarrador=I am going to turn on Windows Narrator. From now on it will read to you. To turn it off later, press Control plus Windows plus Enter.
+es.NoNarrador=No pude activar el Narrador. Puedes activarlo con Control más Windows más Enter.
+en.NoNarrador=I could not turn on Narrator. You can turn it on with Control plus Windows plus Enter.
+es.CopiaGuardada=Guardé la licencia, los permisos y la política de privacidad en Documentos, carpeta "Asistente de voz".
+en.CopiaGuardada=I saved the license, the permissions and the privacy policy in Documents, folder "Asistente de voz".
+es.CopiaError=No pude guardar la copia en %1.
+en.CopiaError=I could not save the copy in %1.
+es.SinDonaciones=La página de donaciones todavía no está lista. Gracias por querer ayudar: puedes donar más adelante desde la configuración del asistente.
+en.SinDonaciones=The donations page is not ready yet. Thank you for wanting to help: you can donate later from the assistant's settings.
+es.LicenciaTitulo=Licencia
+en.LicenciaTitulo=License
+es.LicenciaDescripcion=El asistente es software libre, con la licencia GPL 2 o posterior. Léela y marca la casilla para seguir.
+en.LicenciaDescripcion=The assistant is free software, under the GPL 2 or later license. Read it and check the box to continue.
+es.AceptoLicencia=&Acepto la licencia
+en.AceptoLicencia=I &accept the license
+es.PermisosTitulo=Permisos
+en.PermisosTitulo=Permissions
+es.PermisosDescripcion=Lo que el asistente puede hacer en tu computador. Léelo y marca la casilla para seguir.
+en.PermisosDescripcion=What the assistant can do on your computer (text in Spanish). Read it and check the box to continue.
+es.AceptoPermisos=Acepto los &permisos
+en.AceptoPermisos=I accept the &permissions
+es.PrivacidadTitulo=Privacidad
+en.PrivacidadTitulo=Privacy
+es.PrivacidadDescripcion=Qué datos usa el asistente y dónde quedan. No hay que aceptar nada aquí.
+en.PrivacidadDescripcion=What data the assistant uses and where it stays (text in Spanish). You do not have to accept anything here.
+es.CopiaTitulo=Guardar una copia
+en.CopiaTitulo=Save a copy
+es.CopiaDescripcion=Puedes guardar una copia de la licencia, los permisos y la privacidad. Este paso es opcional.
+en.CopiaDescripcion=You can save a copy of the license, the permissions and the privacy policy. This step is optional.
+es.CopiaTexto=El botón guarda los tres textos en Documentos, carpeta "Asistente de voz". Además, quedan instalados en la carpeta del programa.
+en.CopiaTexto=The button saves the three texts in Documents, folder "Asistente de voz". They are also installed in the program folder.
+es.CopiaBoton=&Guardar una copia en Documentos
+en.CopiaBoton=&Save a copy in Documents
+es.TipoTitulo=Tipo de instalación
+en.TipoTitulo=Installation type
+es.TipoDescripcion=Liviana (recomendada) o completa. Se puede cambiar después en la configuración.
+en.TipoDescripcion=Light (recommended) or full. You can change it later in the settings.
+es.TipoTexto=La liviana busca en internet el significado de las palabras (Wikcionario). La completa deja preparado un diccionario sin internet, que se descarga después desde la configuración (botón Diccionario), del orden de 100 MB.
+en.TipoTexto=Light searches the internet for the meaning of words (Wiktionary, in Spanish). Full prepares a dictionary without internet, which is downloaded later from the settings (Dictionary button), about 100 MB.
+es.OpcionLiviana=Instalación &liviana (recomendada)
+en.OpcionLiviana=&Light installation (recommended)
+es.OpcionCompleta=Instalación co&mpleta (con diccionario sin internet)
+en.OpcionCompleta=&Full installation (with dictionary without internet)
+es.CodigoTitulo=Código de agradecimiento (opcional)
+en.CodigoTitulo=Thank-you code (optional)
+es.CodigoDescripcion=Si donaste o pagaste al descargar, escribe o pega tu código y no te volveremos a pedir donaciones.
+en.CodigoDescripcion=If you donated or paid when downloading, type or paste your code and we will not ask you for donations again.
+es.CodigoTexto=Si no tienes código, deja el campo vacío y aprieta Siguiente. Se revisa sin internet. También puedes ingresarlo después en la configuración del asistente.
+en.CodigoTexto=If you have no code, leave the field empty and press Next. It is checked without internet. You can also enter it later in the assistant's settings.
+es.CodigoCampo=&Código de agradecimiento:
+en.CodigoCampo=Thank-you &code:
+es.BotonDonar=Hacer un &donativo
+en.BotonDonar=Make a &donation
+es.BotonRepetir=&Repetir (F5)
+en.BotonRepetir=&Repeat (F5)
+es.SelectTasks=Elige los accesos directos que quieres.
+en.SelectTasks=Choose the shortcuts you want.
+es.FaltaLicencia=Para seguir, marca la casilla "Acepto la licencia" (con Alt más A o la barra espaciadora).
+en.FaltaLicencia=To continue, check the box "I accept the license" (with Alt plus A or the space bar).
+es.FaltaPermisos=Para seguir, marca la casilla "Acepto los permisos" (con Alt más P o la barra espaciadora).
+en.FaltaPermisos=To continue, check the box "I accept the permissions" (with Alt plus P or the space bar).
+es.Salir=¿Quieres salir de la instalación? El asistente no quedará instalado.
+en.Salir=Do you want to exit the installation? The assistant will not be installed.
+es.CodigoMalo=El código de agradecimiento no es válido. El asistente quedó instalado igual; puedes ingresar el código después en la configuración, en "Donaciones y registro voluntario".
+en.CodigoMalo=The thank-you code is not valid. The assistant was installed anyway; you can enter the code later in the settings, in "Donations and voluntary registration".
+; ---- Desinstalar.
+es.BorrarDatos=¿Quieres borrar también tus datos personales guardados? Son la configuración, tu nombre y el registro de donante, si los diste. Si eliges No, quedan guardados por si vuelves a instalar el asistente.
+en.BorrarDatos=Do you also want to delete your saved personal data? It is the settings, your name and the donor registration, if you gave them. If you choose No, they are kept in case you install the assistant again.
 
 [Code]
 const
-  TEXTO_ANCLAR = 'Windows 10 no deja que los programas se anclen solos a la barra de tareas. ' +
-    'Para anclarlo a mano: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla ' +
-    'Aplicaciones y elige "Anclar a la barra de tareas".';
   URL_DONACIONES = '{#UrlDonaciones}';
 #ifdef NvdaExe
   NVDA_EXE = '{#NvdaExe}';
@@ -154,6 +335,7 @@ var
   OpcionLiviana, OpcionCompleta: TNewRadioButton;
   PaginaCodigo: TInputQueryWizardPage;
   BotonDonar, BotonRepetir: TNewButton;
+  ListaIdiomas: TNewListBox;
 
   Voz: Variant;
   HayVoz: Boolean;
@@ -170,6 +352,16 @@ function SinAmpersand(Texto: String): String;
 begin
   Result := Texto;
   StringChangeEx(Result, '&', '', True);
+end;
+
+function Msg(Nombre: String): String;
+begin
+  Result := CustomMessage(Nombre);
+end;
+
+function Msg1(Nombre, Dato: String): String;
+begin
+  Result := FmtMessage(CustomMessage(Nombre), [Dato]);
 end;
 
 function ProcesoActivo(Nombre: String): Boolean;
@@ -209,8 +401,9 @@ begin
     Lector := '';
 end;
 
-{ Busca una voz en español (el idioma va en hexadecimal: 80A México, C0A España...). }
-procedure ElegirVozEspanol;
+{ Busca una voz del idioma (va en hexadecimal: 80A México, C0A España, 409 Estados Unidos...).
+  Código de idioma: $0A español, $09 inglés. }
+procedure ElegirVozDelIdioma(Codigo: Integer);
 var
   Voces, Token: Variant;
   I: Integer;
@@ -224,7 +417,7 @@ begin
       Idioma := Token.GetAttribute('Language');
       if Pos(';', Idioma) > 0 then
         Idioma := Copy(Idioma, 1, Pos(';', Idioma) - 1);
-      if (StrToIntDef('$' + Idioma, 0) and $3FF) = $0A then
+      if (StrToIntDef('$' + Idioma, 0) and $3FF) = Codigo then
       begin
         Voz.Voice := Token;
         exit;
@@ -241,7 +434,10 @@ begin
   try
     Voz := CreateOleObject('SAPI.SpVoice');
     HayVoz := True;
-    ElegirVozEspanol;
+    if ActiveLanguage = 'en' then
+      ElegirVozDelIdioma($09)
+    else
+      ElegirVozDelIdioma($0A);
   except
     HayVoz := False;
   end;
@@ -309,7 +505,7 @@ end;
 procedure Repetir;
 begin
   if Ultimo = '' then
-    Ultimo := 'Todavía no he dicho nada.';
+    Ultimo := Msg('NadaDicho');
   if Lector = 'narrador' then
     DecirConSapi(Ultimo, True, False)
   else
@@ -330,10 +526,88 @@ end;
 function Avisar(Texto: String; Tipo: TMsgBoxType; Botones: Integer): Integer;
 begin
   if (Botones and $F) = MB_YESNO then
-    Hablar(Texto + ' Aprieta Alt más S para sí, o Alt más N para no.')
+    Hablar(Texto + ' ' + Msg('TeclasSiNo'))
   else
-    Hablar(Texto + ' Aprieta Enter para seguir.');
+    Hablar(Texto + ' ' + Msg('TeclaSeguir'));
   Result := MsgBox(Texto, Tipo, Botones);
+end;
+
+{ ------------------------------------------------------- idioma (0.2.4) }
+
+procedure AlCambiarIdioma(Sender: TObject);
+begin
+  { Sin lector de pantalla, se dice la opción al moverse con las flechas. }
+  if (Lector = '') and (ListaIdiomas.ItemIndex >= 0) then
+    DecirConSapi(ListaIdiomas.Items[ListaIdiomas.ItemIndex], True, False);
+end;
+
+{ Ventana propia para elegir el idioma, que también se lee en voz alta.
+  Devuelve 'es', 'en', o '' si se cerró. }
+function ElegirIdioma: String;
+var
+  Forma: TSetupForm;
+  Texto: TNewStaticText;
+  Aceptar, Salir: TNewButton;
+  Ancho: Integer;
+begin
+  Result := '';
+  Forma := CreateCustomForm(ScaleX(360), ScaleY(170), False, True);
+  try
+    Forma.Caption := Msg('IdiomaTitulo');
+    Texto := TNewStaticText.Create(Forma);
+    Texto.Parent := Forma;
+    Texto.Left := ScaleX(10);
+    Texto.Top := ScaleY(10);
+    Texto.Width := Forma.ClientWidth - ScaleX(20);
+    Texto.WordWrap := True;
+    Texto.Caption := Msg('IdiomaTexto');
+
+    ListaIdiomas := TNewListBox.Create(Forma);
+    ListaIdiomas.Parent := Forma;
+    ListaIdiomas.Left := ScaleX(10);
+    ListaIdiomas.Top := Texto.Top + Texto.Height + ScaleY(10);
+    ListaIdiomas.Width := Forma.ClientWidth - ScaleX(20);
+    ListaIdiomas.Height := ScaleY(50);
+    ListaIdiomas.Items.Add('Español');
+    ListaIdiomas.Items.Add('English');
+    ListaIdiomas.ItemIndex := 0;  { español, elegido por defecto }
+    ListaIdiomas.OnClick := @AlCambiarIdioma;
+
+    Aceptar := TNewButton.Create(Forma);
+    Aceptar.Parent := Forma;
+    Aceptar.Caption := Msg('IdiomaAceptar');
+    Aceptar.ModalResult := mrOk;
+    Aceptar.Default := True;
+    Salir := TNewButton.Create(Forma);
+    Salir.Parent := Forma;
+    Salir.Caption := Msg('IdiomaSalir');
+    Salir.ModalResult := mrCancel;
+    Salir.Cancel := True;
+    Ancho := Forma.CalculateButtonWidth([Aceptar.Caption, Salir.Caption]);
+    Aceptar.Width := Ancho;
+    Salir.Width := Ancho;
+    Aceptar.Height := ScaleY(23);
+    Salir.Height := ScaleY(23);
+    Aceptar.Top := Forma.ClientHeight - ScaleY(23 + 10);
+    Salir.Top := Aceptar.Top;
+    Salir.Left := Forma.ClientWidth - Ancho - ScaleX(10);
+    Aceptar.Left := Salir.Left - Ancho - ScaleX(6);
+
+    Forma.ActiveControl := ListaIdiomas;
+    { Con NVDA, sin interrumpir: NVDA dice primero la ventana y el foco. }
+    Ultimo := Msg('IdiomaHablado');
+    Decir(Ultimo, Lector <> 'nvda');
+    if Forma.ShowModal() = mrOk then
+    begin
+      if ListaIdiomas.ItemIndex = 1 then
+        Result := 'en'
+      else
+        Result := 'es';
+    end;
+  finally
+    ListaIdiomas := nil;
+    Forma.Free();
+  end;
 end;
 
 { ------------------------------------------------------- qué decir }
@@ -341,9 +615,9 @@ end;
 function EstadoCasilla(Marcada: Boolean): String;
 begin
   if Marcada then
-    Result := 'marcada'
+    Result := Msg('Marcada')
   else
-    Result := 'sin marcar';
+    Result := Msg('SinMarcar');
 end;
 
 function DescribirLista(Lista: TNewCheckListBox): String;
@@ -361,70 +635,42 @@ var
 begin
   Result := '';
   if Pagina = wpWelcome then
-    Result := 'Bienvenida al instalador del Asistente de voz, versión {#AppVersion}. ' +
-      'Este instalador habla. Teclas: F5 repite lo último que dije, F6 lee todo el texto de la página, ' +
-      'Control me calla y Tab recorre las opciones. Para seguir, aprieta Alt más S, el botón Siguiente. ' +
-      'Para salir, aprieta Escape.'
+    Result := Msg1('HablaBienvenida', '{#AppVersion}')
   else if (PaginaSinLector <> nil) and (Pagina = PaginaSinLector.ID) then
-    Result := 'Este computador no tiene lector de pantalla funcionando. Un lector de pantalla lee en voz alta ' +
-      'todo lo que pasa en Windows. Hay tres opciones; elige con las flechas arriba y abajo. ' +
-      'Uno: instalar NVDA, gratuito y libre; es la opción recomendada y ya está elegida. ' +
-      'Dos: activar el Narrador de Windows ahora. ' +
-      'Tres: seguir sin lector de pantalla; yo te iré leyendo cada paso. ' +
-      'Después aprieta Alt más S, Siguiente.'
+    Result := Msg('HablaSinLector')
   else if Pagina = PaginaLicencia.ID then
-    Result := 'Licencia. El asistente es software libre, con la licencia GPL 2 o posterior. ' +
-      'Para escuchar la licencia completa, aprieta F6; dura varios minutos. ' +
-      'Para seguir, marca la casilla Acepto la licencia con Alt más A, y luego aprieta Alt más S.'
+    Result := Msg('HablaLicencia')
   else if Pagina = PaginaPermisos.ID then
-    Result := 'Permisos: lo que el asistente puede hacer en tu computador. ' +
-      'Para escucharlo completo, aprieta F6. ' +
-      'Para seguir, marca la casilla Acepto los permisos con Alt más P, y luego aprieta Alt más S.'
+    Result := Msg('HablaPermisos')
   else if Pagina = PaginaPrivacidad.ID then
-    Result := 'Privacidad: qué datos usa el asistente y dónde quedan. No hay que aceptar nada. ' +
-      'Para escucharla completa, aprieta F6. Para seguir, Alt más S.'
+    Result := Msg('HablaPrivacidad')
   else if Pagina = PaginaCopia.ID then
-    Result := 'Guardar una copia. Este paso es opcional. El botón Guardar una copia en Documentos, con Alt más G, ' +
-      'guarda la licencia, los permisos y la privacidad en Documentos, carpeta Asistente de voz. ' +
-      'Para seguir, Alt más S.'
+    Result := Msg('HablaCopia')
   else if Pagina = wpSelectDir then
-    Result := 'Carpeta de instalación: ' + WizardDirValue + '. Aquí no se pide permiso de administrador. ' +
-      'Lo normal es dejarla así y apretar Alt más S. Para elegir otra, Alt más E, Examinar.'
+    Result := Msg1('HablaCarpeta', WizardDirValue)
   else if Pagina = wpSelectTasks then
   begin
     Tareas := DescribirLista(WizardForm.TasksList);
-    Result := 'Accesos directos. Hay dos casillas: ' + Tareas +
-      'Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. ' + TEXTO_ANCLAR +
-      ' Para seguir, Alt más S.';
+    Result := FmtMessage(Msg('HablaAccesos'), [Tareas, Msg('TextoAnclar')]);
   end
   else if (PaginaTipo <> nil) and (Pagina = PaginaTipo.ID) then
   begin
     if OpcionCompleta.Checked then
-      Tareas := 'Está elegida la completa.'
+      Tareas := Msg('TipoCompleta')
     else
-      Tareas := 'Está elegida la liviana.';
-    Result := 'Tipo de instalación. Hay dos opciones; elige con las flechas arriba y abajo. ' +
-      'Uno: liviana, la recomendada. El diccionario, cuando preguntas qué significa una palabra, busca en ' +
-      'internet, en Wikcionario. Dos: completa. Además deja preparado un diccionario sin internet, que se ' +
-      'descarga después desde la configuración, del orden de 100 megabytes. ' + Tareas +
-      ' Para seguir, Alt más S.';
+      Tareas := Msg('TipoLiviana');
+    Result := Msg1('HablaTipo', Tareas);
   end
   else if Pagina = PaginaCodigo.ID then
-    Result := 'Código de agradecimiento, opcional. Si donaste o pagaste al descargar, escribe tu código ' +
-      'o pégalo con Control más V. Si no tienes, déjalo vacío. Para seguir, Alt más S.'
+    Result := Msg('HablaCodigo')
   else if Pagina = wpReady then
-    Result := 'Listo para instalar. Para escuchar el resumen, aprieta F6. ' +
-      'Para instalar, aprieta Alt más I. Para volver atrás, Alt más A.'
+    Result := Msg('HablaListo')
   else if Pagina = wpPreparing then
-    Result := 'Preparando la instalación. ' + WizardForm.PreparingLabel.Caption
+    Result := Msg('HablaPreparando') + ' ' + WizardForm.PreparingLabel.Caption
   else if Pagina = wpInstalling then
-    Result := 'Instalando. Espera un momento; te aviso cuando termine.'
+    Result := Msg('HablaInstalando')
   else if Pagina = wpFinished then
-    Result := 'Listo: el asistente quedó instalado. La casilla Abrir el asistente ahora está ' +
-      EstadoCasilla(WizardForm.RunList.Checked[0]) + '. ' +
-      'Para anclarlo a la barra de tareas: abre el menú Inicio, escribe Asistente de voz, aprieta la tecla ' +
-      'Aplicaciones y elige Anclar a la barra de tareas. Si quieres apoyar el proyecto, el botón ' +
-      'Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.';
+    Result := Msg1('HablaFinal', EstadoCasilla(WizardForm.RunList.Checked[0]));
 end;
 
 { El texto completo de la página, para F6. }
@@ -458,28 +704,28 @@ begin
     if SoloEstado then
       Result := EstadoCasilla(TNewCheckBox(C).Checked)
     else
-      Result := SinAmpersand(TNewCheckBox(C).Caption) + ', casilla ' +
-        EstadoCasilla(TNewCheckBox(C).Checked) + '. Se marca con la barra espaciadora.';
+      Result := FmtMessage(Msg('FocoCasilla'), [SinAmpersand(TNewCheckBox(C).Caption),
+        EstadoCasilla(TNewCheckBox(C).Checked)]);
   end
   else if C is TNewRadioButton then
-    Result := SinAmpersand(TNewRadioButton(C).Caption) + ', opción elegida. Las otras, con las flechas.'
+    Result := Msg1('FocoOpcion', SinAmpersand(TNewRadioButton(C).Caption))
   else if C is TNewCheckListBox then
   begin
     Lista := TNewCheckListBox(C);
     if Lista.ItemIndex >= 0 then
-      Result := SinAmpersand(Lista.ItemCaption[Lista.ItemIndex]) + ', casilla ' +
-        EstadoCasilla(Lista.Checked[Lista.ItemIndex]) + '.';
+      Result := FmtMessage(Msg('FocoItem'), [SinAmpersand(Lista.ItemCaption[Lista.ItemIndex]),
+        EstadoCasilla(Lista.Checked[Lista.ItemIndex])]);
   end
   else if C is TRichEditViewer then
-    Result := 'Texto de la página. Para escucharlo entero, aprieta F6; para callarme, Control.'
+    Result := Msg('FocoTexto')
   else if C is TNewMemo then
-    Result := 'Resumen de la instalación. Para escucharlo, aprieta F6.'
+    Result := Msg('FocoResumen')
   else if C = WizardForm.DirEdit then
-    Result := 'Carpeta de instalación, campo para escribir: ' + WizardForm.DirEdit.Text + '.'
+    Result := Msg1('FocoCarpeta', WizardForm.DirEdit.Text)
   else if C = PaginaCodigo.Edits[0] then
-    Result := 'Código de agradecimiento, campo para escribir. Es opcional: si no tienes, déjalo vacío.'
+    Result := Msg('FocoCodigo')
   else if C is TNewButton then
-    Result := SinAmpersand(TNewButton(C).Caption) + ', botón.';
+    Result := Msg1('FocoBoton', SinAmpersand(TNewButton(C).Caption));
 end;
 
 function EstadoDe(C: TWinControl): String;
@@ -613,23 +859,21 @@ var
   Texto: TNewStaticText;
   Arriba: Integer;
 begin
-  PaginaSinLector := CreateCustomPage(wpWelcome, 'Este computador no tiene lector de pantalla',
-    'Un lector de pantalla lee en voz alta todo lo que pasa en Windows.');
+  PaginaSinLector := CreateCustomPage(wpWelcome, Msg('SinLectorTitulo'), Msg('SinLectorDescripcion'));
   Texto := TNewStaticText.Create(PaginaSinLector);
   Texto.Parent := PaginaSinLector.Surface;
   Texto.Width := PaginaSinLector.SurfaceWidth;
   Texto.WordWrap := True;
-  Texto.Caption := 'No encontré NVDA, JAWS ni el Narrador funcionando. Elige una opción con las flechas ' +
-    'y aprieta Siguiente. NVDA es gratuito y libre (licencia GPL 2 o posterior), de NV Access.';
+  Texto.Caption := Msg('SinLectorTexto');
   Arriba := Texto.Top + Texto.Height + ScaleY(12);
   if NVDA_EXE <> '' then
   begin
-    OpcionNvda := NuevaOpcion(PaginaSinLector, '&Instalar NVDA (recomendado, gratuito y libre)', Arriba);
+    OpcionNvda := NuevaOpcion(PaginaSinLector, Msg('OpcionNvda'), Arriba);
     Arriba := Arriba + ScaleY(26);
   end;
-  OpcionNarrador := NuevaOpcion(PaginaSinLector, 'Activar el &Narrador de Windows ahora', Arriba);
+  OpcionNarrador := NuevaOpcion(PaginaSinLector, Msg('OpcionNarrador'), Arriba);
   Arriba := Arriba + ScaleY(26);
-  OpcionSeguir := NuevaOpcion(PaginaSinLector, 'Seguir sin lector de pan&talla (el instalador te va leyendo)', Arriba);
+  OpcionSeguir := NuevaOpcion(PaginaSinLector, Msg('OpcionSeguir'), Arriba);
   if OpcionNvda <> nil then
     OpcionNvda.Checked := True
   else
@@ -640,14 +884,10 @@ procedure AbrirNvda;
 var
   Codigo: Integer;
 begin
-  DecirConSapi('Voy a abrir NVDA. En unos segundos empezará a hablar con su propia voz, y desde ahí ' +
-    'NVDA leerá este instalador. NVDA abrirá su ventana de bienvenida: para dejarlo instalado, elige ' +
-    'Instalar NVDA en este computador. Windows pedirá permiso de administrador y esa ventana no se ' +
-    'puede leer: aprieta Windows más T, luego Fin, luego Enter y luego Alt más S. ' +
-    'Cuando termines con NVDA, vuelve a este instalador con Alt más Tab.', True, True);
+  DecirConSapi(Msg('AbrirNvda'), True, True);
   ExtractTemporaryFile(NVDA_EXE);
   if not Exec(ExpandConstant('{tmp}\') + NVDA_EXE, '', '', SW_SHOWNORMAL, ewNoWait, Codigo) then
-    Avisar('No pude abrir NVDA. Puedes descargarlo después desde nvaccess.org.', mbError, MB_OK)
+    Avisar(Msg('NoNvda'), mbError, MB_OK)
   else
     Lector := 'nvda';  { desde ahora se habla por NVDA (si todavía no arranca, se usa la voz de Windows) }
 end;
@@ -656,12 +896,11 @@ procedure ActivarNarrador;
 var
   Codigo: Integer;
 begin
-  DecirConSapi('Voy a activar el Narrador de Windows. Desde ahora te leerá él. ' +
-    'Para apagarlo después, aprieta Control más Windows más Enter.', True, True);
+  DecirConSapi(Msg('ActivarNarrador'), True, True);
   if Exec(ExpandConstant('{sysnative}\Narrator.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Codigo) then
     Lector := 'narrador'
   else
-    Avisar('No pude activar el Narrador. Puedes activarlo con Control más Windows más Enter.', mbError, MB_OK);
+    Avisar(Msg('NoNarrador'), mbError, MB_OK);
 end;
 
 procedure GuardarCopia(Sender: TObject);
@@ -678,10 +917,9 @@ begin
   Ok := CopyFile(ExpandConstant('{tmp}\permisos.txt'), Carpeta + '\Permisos del asistente.txt', False) and Ok;
   Ok := CopyFile(ExpandConstant('{tmp}\privacidad.txt'), Carpeta + '\Politica de privacidad.txt', False) and Ok;
   if Ok then
-    Avisar('Guardé la licencia, los permisos y la política de privacidad en Documentos, ' +
-      'carpeta "Asistente de voz".', mbInformation, MB_OK)
+    Avisar(Msg('CopiaGuardada'), mbInformation, MB_OK)
   else
-    Avisar('No pude guardar la copia en ' + Carpeta + '.', mbError, MB_OK);
+    Avisar(Msg1('CopiaError', Carpeta), mbError, MB_OK);
 end;
 
 procedure Donar(Sender: TObject);
@@ -689,19 +927,41 @@ var
   Codigo: Integer;
 begin
   if URL_DONACIONES = '' then
-    Avisar('La página de donaciones todavía no está lista. Gracias por querer ayudar: ' +
-      'puedes donar más adelante desde la configuración del asistente.', mbInformation, MB_OK)
+    Avisar(Msg('SinDonaciones'), mbInformation, MB_OK)
   else
     ShellExec('open', URL_DONACIONES, '', '', SW_SHOWNORMAL, ewNoWait, Codigo);
 end;
 
 function InitializeSetup: Boolean;
+var
+  Idioma: String;
+  Codigo: Integer;
 begin
+  Result := True;
   IniciarVoz;
   DetectarLector;
+  { 0.2.4: lo primero es elegir el idioma (salvo que ya venga /LANG=, o sea silenciosa). }
+  if (ExpandConstant('{param:LANG|}') = '') and not WizardSilent then
+  begin
+    Idioma := ElegirIdioma;
+    if Idioma = '' then
+    begin
+      Result := False;  { cerró la ventana de idioma: no se instala }
+      exit;
+    end;
+    if Idioma <> ActiveLanguage then
+    begin
+      { El idioma de los textos se elige al abrir: se vuelve a abrir el instalador en inglés. }
+      Callar;
+      if Exec(ExpandConstant('{srcexe}'), '/LANG=' + Idioma, '', SW_SHOWNORMAL, ewNoWait, Codigo) then
+      begin
+        Result := False;
+        exit;
+      end;
+    end;
+  end;
   if Lector = '' then
-    DecirConSapi('Abriendo el instalador del Asistente de voz.', True, False);
-  Result := True;
+    DecirConSapi(Msg('Abriendo'), True, False);
 end;
 
 procedure InitializeWizard;
@@ -710,55 +970,44 @@ var
   Boton: TNewButton;
 begin
   CrearPaginaSinLector;
-  PaginaLicencia := PaginaConTexto(PaginaSinLector.ID, 'Licencia',
-    'El asistente es software libre, con la licencia GPL 2 o posterior. Léela y marca la casilla para seguir.',
-    'licencia.rtf', '&Acepto la licencia', AceptoLicencia, VisorLicencia);
-  PaginaPermisos := PaginaConTexto(PaginaLicencia.ID, 'Permisos',
-    'Lo que el asistente puede hacer en tu computador. Léelo y marca la casilla para seguir.',
-    'permisos.rtf', 'Acepto los &permisos', AceptoPermisos, VisorPermisos);
-  PaginaPrivacidad := PaginaConTexto(PaginaPermisos.ID, 'Privacidad',
-    'Qué datos usa el asistente y dónde quedan. No hay que aceptar nada aquí.',
+  PaginaLicencia := PaginaConTexto(PaginaSinLector.ID, Msg('LicenciaTitulo'), Msg('LicenciaDescripcion'),
+    'licencia.rtf', Msg('AceptoLicencia'), AceptoLicencia, VisorLicencia);
+  PaginaPermisos := PaginaConTexto(PaginaLicencia.ID, Msg('PermisosTitulo'), Msg('PermisosDescripcion'),
+    'permisos.rtf', Msg('AceptoPermisos'), AceptoPermisos, VisorPermisos);
+  PaginaPrivacidad := PaginaConTexto(PaginaPermisos.ID, Msg('PrivacidadTitulo'), Msg('PrivacidadDescripcion'),
     'privacidad.rtf', '', SinCasilla, VisorPrivacidad);
 
-  PaginaCopia := CreateCustomPage(PaginaPrivacidad.ID, 'Guardar una copia',
-    'Puedes guardar una copia de la licencia, los permisos y la privacidad. Este paso es opcional.');
+  PaginaCopia := CreateCustomPage(PaginaPrivacidad.ID, Msg('CopiaTitulo'), Msg('CopiaDescripcion'));
   Texto := TNewStaticText.Create(PaginaCopia);
   Texto.Parent := PaginaCopia.Surface;
   Texto.Width := PaginaCopia.SurfaceWidth;
   Texto.WordWrap := True;
-  Texto.Caption := 'El botón guarda los tres textos en Documentos, carpeta "Asistente de voz". ' +
-    'Además, quedan instalados en la carpeta del programa.';
+  Texto.Caption := Msg('CopiaTexto');
   Boton := TNewButton.Create(PaginaCopia);
   Boton.Parent := PaginaCopia.Surface;
   Boton.Top := Texto.Top + Texto.Height + ScaleY(12);
   Boton.Width := ScaleX(300);
   Boton.Height := ScaleY(26);
-  Boton.Caption := '&Guardar una copia en Documentos';
+  Boton.Caption := Msg('CopiaBoton');
   Boton.OnClick := @GuardarCopia;
 
-  PaginaTipo := CreateCustomPage(wpSelectTasks, 'Tipo de instalación',
-    'Liviana (recomendada) o completa. Se puede cambiar después en la configuración.');
+  PaginaTipo := CreateCustomPage(wpSelectTasks, Msg('TipoTitulo'), Msg('TipoDescripcion'));
   Texto := TNewStaticText.Create(PaginaTipo);
   Texto.Parent := PaginaTipo.Surface;
   Texto.Width := PaginaTipo.SurfaceWidth;
   Texto.WordWrap := True;
-  Texto.Caption := 'La liviana busca en internet el significado de las palabras (Wikcionario). ' +
-    'La completa deja preparado un diccionario sin internet, que se descarga después desde la ' +
-    'configuración (botón Diccionario), del orden de 100 MB.';
-  OpcionLiviana := NuevaOpcion(PaginaTipo, 'Instalación &liviana (recomendada)', Texto.Top + Texto.Height + ScaleY(12));
-  OpcionCompleta := NuevaOpcion(PaginaTipo, 'Instalación co&mpleta (con diccionario sin internet)',
-    OpcionLiviana.Top + ScaleY(26));
+  Texto.Caption := Msg('TipoTexto');
+  OpcionLiviana := NuevaOpcion(PaginaTipo, Msg('OpcionLiviana'), Texto.Top + Texto.Height + ScaleY(12));
+  OpcionCompleta := NuevaOpcion(PaginaTipo, Msg('OpcionCompleta'), OpcionLiviana.Top + ScaleY(26));
   OpcionLiviana.Checked := True;
 
-  PaginaCodigo := CreateInputQueryPage(PaginaTipo.ID, 'Código de agradecimiento (opcional)',
-    'Si donaste o pagaste al descargar, escribe o pega tu código y no te volveremos a pedir donaciones.',
-    'Si no tienes código, deja el campo vacío y aprieta Siguiente. Se revisa sin internet. ' +
-    'También puedes ingresarlo después en la configuración del asistente.');
-  PaginaCodigo.Add('&Código de agradecimiento:', False);
+  PaginaCodigo := CreateInputQueryPage(PaginaTipo.ID, Msg('CodigoTitulo'), Msg('CodigoDescripcion'),
+    Msg('CodigoTexto'));
+  PaginaCodigo.Add(Msg('CodigoCampo'), False);
 
   BotonDonar := TNewButton.Create(WizardForm);
   BotonDonar.Parent := WizardForm.FinishedPage;
-  BotonDonar.Caption := 'Hacer un &donativo';
+  BotonDonar.Caption := Msg('BotonDonar');
   BotonDonar.Width := ScaleX(200);
   BotonDonar.Height := ScaleY(26);
   BotonDonar.Left := WizardForm.FinishedLabel.Left;
@@ -768,7 +1017,7 @@ begin
   { Botón para repetir, abajo a la izquierda (lo mismo que F5). }
   BotonRepetir := TNewButton.Create(WizardForm);
   BotonRepetir.Parent := WizardForm;
-  BotonRepetir.Caption := '&Repetir (F5)';
+  BotonRepetir.Caption := Msg('BotonRepetir');
   BotonRepetir.Width := ScaleX(110);
   BotonRepetir.Height := WizardForm.CancelButton.Height;
   BotonRepetir.Top := WizardForm.CancelButton.Top;
@@ -793,7 +1042,7 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpSelectTasks then
-    WizardForm.SelectTasksLabel.Caption := 'Elige los accesos directos que quieres. ' + TEXTO_ANCLAR;
+    WizardForm.SelectTasksLabel.Caption := Msg('SelectTasks') + ' ' + Msg('TextoAnclar');
   if CurPageID <> wpWelcome then
     DetectarLector;  { pudo empezar NVDA o el Narrador durante la instalación }
   TextoPendiente := TextoDePagina(CurPageID);
@@ -813,14 +1062,12 @@ begin
   end
   else if (CurPageID = PaginaLicencia.ID) and not AceptoLicencia.Checked then
   begin
-    Avisar('Para seguir, marca la casilla "Acepto la licencia" (con Alt más A o la barra espaciadora).',
-      mbError, MB_OK);
+    Avisar(Msg('FaltaLicencia'), mbError, MB_OK);
     Result := False;
   end
   else if (CurPageID = PaginaPermisos.ID) and not AceptoPermisos.Checked then
   begin
-    Avisar('Para seguir, marca la casilla "Acepto los permisos" (con Alt más P o la barra espaciadora).',
-      mbError, MB_OK);
+    Avisar(Msg('FaltaPermisos'), mbError, MB_OK);
     Result := False;
   end;
 end;
@@ -828,8 +1075,7 @@ end;
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
   Confirm := False;
-  Cancel := Avisar('¿Quieres salir de la instalación? El asistente no quedará instalado.',
-    mbConfirmation, MB_YESNO) = IDYES;
+  Cancel := Avisar(Msg('Salir'), mbConfirmation, MB_YESNO) = IDYES;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -846,6 +1092,8 @@ begin
     SaveStringToFile(Archivo, 'completa', False)
   else
     SaveStringToFile(Archivo, 'liviana', False);
+  { 0.2.4: el idioma elegido ("es" o "en"); el asistente lo pasa a config.ini y borra el archivo. }
+  SaveStringToFile(ExpandConstant('{userappdata}\AsistenteVoz\idioma.txt'), ActiveLanguage, False);
   Codigo := Trim(PaginaCodigo.Values[0]);
   if Codigo = '' then
     exit;
@@ -858,9 +1106,7 @@ begin
     SaveStringToFile(Archivo, Codigo, False);
   end
   else
-    Avisar('El código de agradecimiento no es válido. El asistente quedó instalado igual; ' +
-      'puedes ingresar el código después en la configuración, en "Donaciones y registro voluntario".',
-      mbInformation, MB_OK);
+    Avisar(Msg('CodigoMalo'), mbInformation, MB_OK);
 end;
 
 procedure DeinitializeSetup;
@@ -881,8 +1127,6 @@ begin
     'AsistenteVozAccesible');
   Datos := ExpandConstant('{userappdata}\AsistenteVoz');
   if DirExists(Datos) then
-    if MsgBox('¿Quieres borrar también tus datos personales guardados? Son la configuración, ' +
-              'tu nombre y el registro de donante, si los diste. Si eliges No, quedan guardados ' +
-              'por si vuelves a instalar el asistente.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    if MsgBox(Msg('BorrarDatos'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(Datos, True, True, True);
 end;

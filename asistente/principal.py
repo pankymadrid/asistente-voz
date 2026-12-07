@@ -6,6 +6,8 @@
   pythonw iniciar.pyw              modo normal: segundo plano, sin consola.
   python -m asistente --texto      modo texto: se escriben las órdenes (para probar).
   python -m asistente --texto --mostrar   además muestra en pantalla lo que dice.
+  AsistenteVoz.exe --tutorial      abre el tutorial al iniciar (lo usa el instalador).
+  python -m asistente --texto --idioma en  modo texto en inglés (para probar).
 """
 
 import argparse
@@ -14,7 +16,8 @@ import logging
 import logging.handlers
 import sys
 
-from . import NOMBRE, VERSION, inicio_automatico
+from . import NOMBRE, VERSION, inicio_automatico, textos
+from . import configuracion as cfg
 from .configuracion import Configuracion, carpeta_datos
 from .entender import Entendedor
 from .escuchar import Oido
@@ -40,6 +43,26 @@ def preparar_registro():
     raiz.addHandler(manejador)
 
 
+def leer_idioma_instalador(config):
+    """El instalador deja idioma.txt ("es" o "en"): se pasa a config.ini y se borra
+    (igual que instalacion.txt)."""
+    archivo = carpeta_datos() / "idioma.txt"
+    try:
+        idioma = archivo.read_text(encoding="utf-8-sig").strip().lower()
+    except OSError:
+        return None
+    if idioma in cfg.IDIOMAS:
+        config.set("general", "idioma", idioma)
+        config.guardar()
+    else:
+        idioma = None
+    try:
+        archivo.unlink()
+    except OSError:
+        log.warning("No se pudo borrar %s", archivo)
+    return idioma
+
+
 def ya_esta_abierto():
     """Evita abrir dos copias del asistente a la vez."""
     if sys.platform != "win32":
@@ -59,7 +82,7 @@ class VozVisible(Voz):
 
 
 def modo_texto(nucleo):
-    nucleo.decir("Asistente listo, modo texto. Escribe una orden y aprieta Enter.")
+    nucleo.decir(textos.t("principal.modo_texto"))
     nucleo.al_salir = lambda: None
     if sys.stdin is not None and not sys.stdin.isatty():
         # Órdenes desde un archivo: se leen en UTF-8 (con o sin BOM), no en la codificación antigua de Windows.
@@ -85,6 +108,8 @@ def main(argv=None):
     p.add_argument("--texto", action="store_true", help="escribir órdenes en vez de hablar")
     p.add_argument("--mostrar", action="store_true", help="mostrar en pantalla lo que dice")
     p.add_argument("--simular", action="store_true", help="no abrir ni escribir nada de verdad")
+    p.add_argument("--tutorial", action="store_true", help="abrir el tutorial al iniciar")
+    p.add_argument("--idioma", choices=sorted(cfg.IDIOMAS), help="idioma solo por esta vez (es o en)")
     p.add_argument("--verificar-codigo", metavar="CODIGO",
                    help="revisa un código de agradecimiento (lo usa el instalador): "
                         "termina con 0 si es válido y 2 si no")
@@ -98,27 +123,33 @@ def main(argv=None):
     preparar_registro()
     log.info("---- inicio %s %s ----", NOMBRE, VERSION)
     config = Configuracion()
+    primera_vez_portable = cfg.es_portable() and not config.archivo.exists()
+    leer_idioma_instalador(config)
+    idioma = args.idioma or config.get("general", "idioma")
+    textos.usar(idioma)
+    log.info("Idioma: %s. Portable: %s. Datos en %s", idioma, cfg.es_portable(), carpeta_datos())
     voz = (VozVisible if args.mostrar else Voz)(config)
 
     if not args.texto and ya_esta_abierto():
-        voz.decir("El asistente ya está abierto.")
+        voz.decir(textos.t("principal.ya_abierto"))
         voz.esperar(3)
         return
 
     sonidos = Sonidos(config)
     sonidos.preparar()
-    entendedor = Entendedor(nombres_usuario=config.nombres)
-    nucleo = Nucleo(config, voz, sonidos, Oido(), entendedor, simular=args.simular)
+    entendedor = Entendedor(cfg.ordenes_para(idioma), nombres_usuario=config.nombres)
+    nucleo = Nucleo(config, voz, sonidos, Oido(cfg.modelo_para(idioma)), entendedor, simular=args.simular)
 
     if args.texto:
         modo_texto(nucleo)
     else:
         try:
-            if config.get("general", "iniciar_al_encender"):
+            # En la versión portable no se toca el registro del computador prestado.
+            if config.get("general", "iniciar_al_encender") and not cfg.es_portable():
                 inicio_automatico.aplicar(True)  # deja la ruta al día
         except OSError:
             log.exception("No se pudo revisar el inicio automático")
         from .bandeja import AppAsistente
 
-        AppAsistente(nucleo).MainLoop()
+        AppAsistente(nucleo, tutorial=args.tutorial, primera_vez_portable=primera_vez_portable).MainLoop()
     log.info("---- fin ----")

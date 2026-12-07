@@ -1,4 +1,4 @@
-# Arquitectura del asistente (versión 0.2.3)
+# Arquitectura del asistente (versión 0.2.4)
 
 La versión 0.2 es el **núcleo independiente** del camino 4 (híbrido) de informe-referencias.md.
 La 0.2.1 le suma el instalador, el primer inicio, el permiso con contraseña, las donaciones,
@@ -8,6 +8,9 @@ agrega la carpeta para pendrive de Linux y la lectura propia del asistente (ver 
 La 0.2.3 suma atajos con Control derecho, consola para escribir órdenes, fechas, agenda, calculadora,
 saludo y despedidas, entretención, diccionario y ventanas preparadas para IA y calendarios
 (ver "Novedades de la versión 0.2.3"; manda version-0.2.3.md).
+La 0.2.4 suma el inglés (instalador, ventanas, tutorial y reconocimiento de voz), el botón Desinstalar en la
+configuración, el tutorial al iniciar y la versión portable para pendrive (ver "Novedades de la versión 0.2.4";
+manda version-0.2.4.md).
 El complemento pequeño de NVDA queda para la versión 0.3.
 Lo que manda sobre el comportamiento es version-0.2.md, más instalador-y-primer-inicio.md.
 
@@ -35,6 +38,10 @@ proyecto-asistente/
   iniciar-asistente.bat    lo mismo, con doble clic
   iniciar-modo-texto.bat   modo texto: se escriben las órdenes (para probar)
   ordenes.ini              frases de cada orden, nombres propios y carpetas personales
+  ordenes_en.ini           lo mismo en inglés (0.2.4)
+  textos_es.ini            textos de las ventanas y frases habladas en español (0.2.4; Bloc de notas)
+  textos_en.ini            lo mismo en inglés (0.2.4)
+  portable.ini             solo en la versión portable: los datos van en la carpeta "datos" (0.2.4)
   asistente/
     principal.py           arranque, registro (asistente.log) y una sola copia abierta a la vez
     bandeja.py             ícono en el área de notificación, une teclado y ventana
@@ -70,6 +77,8 @@ proyecto-asistente/
     diccionario_local.py   arma el diccionario sin internet desde el volcado del Wikcionario (0.2.3)
     credenciales.py        claves cifradas: Administrador de credenciales o secret-tool (0.2.3)
     proveedores_ia.py      lista de servicios de IA (preparada, sin conectar) (0.2.3)
+    textos.py              textos en español e inglés, leídos de textos_es.ini y textos_en.ini (0.2.4)
+    tutorial.py            texto del tutorial con los atajos configurados (0.2.4)
   chistes.ini              chistes provisorios (se editan con el Bloc de notas)
   recetas.ini              recetas chilenas
   manifiesto.txt           manifiesto provisorio
@@ -94,6 +103,7 @@ proyecto-asistente/
 ```
 
 La configuración, el registro y los pitidos se guardan en la carpeta de datos del usuario: `%APPDATA%\AsistenteVoz`.
+En la versión portable (0.2.4, con `portable.ini` junto al programa), en la carpeta `datos` junto al programa.
 
 ## Las partes
 
@@ -379,6 +389,51 @@ Página "Tipo de instalación": liviana (recomendada) o completa. Escribe instal
 - La despedida al apagar Windows.
 - Armar el diccionario completo (no se descargó el volcado, de unos cientos de MB).
 - Todo lo de Linux.
+
+## Novedades de la versión 0.2.4
+
+### Idioma (textos.py, configuracion.py, principal.py)
+- `[general] idioma` en config.ini: `es` (por defecto) o `en`. Se elige en el instalador o en la configuración
+  ("Idioma / Language"); se cambia sin reiniciar (`Nucleo.cambiar_idioma`: textos, órdenes, modelo y voz).
+- `textos.t(clave)` busca el texto en textos_<idioma>.ini; si falta, usa el español. Las listas desplegables
+  se traducen con claves `opcion.<lista>.<valor>`.
+- Cada idioma tiene su modelo de Vosk (`modelo_para`) y su archivo de órdenes (`ordenes_para`). En inglés hay
+  órdenes básicas; fechas, agenda, diccionario, recetas y chistes siguen solo en español.
+- El instalador deja `idioma.txt` en la carpeta de datos; `principal.leer_idioma_instalador` lo pasa a
+  config.ini y lo borra, como instalacion.txt.
+- La voz de Windows busca una voz del idioma (voz.py, `_es_del_idioma`).
+
+### Instalador (empaquetar/instalador.iss)
+- Lo primero es una ventana propia "Idioma / Language" (lista Español / English), que se lee en voz alta.
+  La ventana de idioma de Inno Setup aparece antes de que corra el código, así que no puede hablar: por eso
+  `ShowLanguageDialog=no`. Si se elige English, el instalador se vuelve a abrir con `/LANG=en`.
+- Todos los textos propios están en `[CustomMessages]` (es. y en.).
+- La casilla final es "Abrir el asistente y el tutorial ahora" (`AsistenteVoz.exe --tutorial`).
+
+### Tutorial (tutorial.py, ventanas_herramientas.Tutorial, bandeja.py)
+- Se abre al terminar la instalación y cada vez que arranca, después del saludo (`Nucleo.saludo_dicho`),
+  salvo que se marque "No volver a mostrar este tutorial al iniciar" (`[tutorial] mostrar_al_iniciar`).
+- Cada parte es un cuadro de solo lectura que recibe el foco con Tab (`CuadroPaso`); el asistente además lo
+  lee en voz alta. "Practicar ahora" espera que digas hola (`Nucleo.empezar_practica`).
+- Los atajos que dice salen de atajos.py, con lo que está configurado.
+- Control derecho + T (configurable) y la orden "tutorial" lo abren.
+
+### Desinstalar (ventanas_herramientas.desinstalar)
+- Una sola función, usada por la configuración y por Ayuda y contacto. Pregunta primero con `PreguntaSegura`
+  (foco en No; también responde a Control derecho + Enter o Escape, por `Nucleo.ventana_pregunta`).
+- Instalado: abre unins000.exe y cierra el asistente. Portable: explica que basta con borrar la carpeta y
+  ofrece borrar solo la carpeta `datos`.
+
+### Versión portable (configuracion.es_portable, construir_windows.py --portable)
+- Con `portable.ini` junto al programa: datos en `datos`, sin inicio automático, sin escribir en el registro
+  ni guardar claves en el Administrador de credenciales.
+- La primera vez pregunta el idioma hablando en los dos ("Español: aprieta 1. English: press 2") y después
+  abre el tutorial.
+- `construir_windows.py --portable` (o `--solo-portable`) arma `dist\AsistenteVoz-VERSIÓN-portable` y su .zip,
+  con la carpeta NVDA (instalador de NVDA y su licencia) y LEEME.txt.
+
+### Control derecho + F11
+- Ahora dice el programa y el título: "Brave: Gmail" (`Acciones.titulo_con_programa`).
 
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.

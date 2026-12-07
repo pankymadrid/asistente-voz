@@ -304,7 +304,8 @@ class PruebaEmpaquetado(unittest.TestCase):
         iss = (PROYECTO / "empaquetar" / "instalador.iss").read_text(encoding="utf-8")
         for texto in ("Acepto la licencia", "Acepto los &permisos", "Guardar una copia en Documentos",
                       "PrivilegesRequired=lowest", "escritorio", "menuinicio", "Anclar a la barra de tareas",
-                      "Hacer un &donativo", "Abrir el asistente ahora", "borrar también tus datos personales",
+                      "Hacer un &donativo", "Abrir el asistente y el tutorial ahora",  # 0.2.4
+                      "borrar también tus datos personales",
                       "Código de agradecimiento"):
             self.assertIn(texto, iss)
 

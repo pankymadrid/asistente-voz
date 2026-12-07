@@ -1,0 +1,51 @@
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+"""Tutorial de los comandos básicos (nuevo en 0.2.4).
+
+Se abre al terminar la instalación y cada vez que arranca el asistente, salvo
+que se marque la casilla "No volver a mostrar este tutorial al iniciar". También
+se abre con Control derecho + T, diciendo "tutorial" o desde la configuración.
+
+Los atajos que dice son los configurados de verdad (atajos.py), no un texto fijo:
+si la persona cambió un atajo, el tutorial dice el nuevo.
+"""
+
+from . import atajos, textos
+from .textos import t
+
+
+def debe_mostrar_al_iniciar(config, pedido=False):
+    """True si el tutorial se abre solo al arrancar: siempre que no se haya marcado
+    "No volver a mostrar", o si lo pidió el instalador (--tutorial)."""
+    return bool(pedido) or config.get("tutorial", "mostrar_al_iniciar")
+
+
+def _atajo(config, atajo, tecla):
+    """'Control derecho más F12', o una frase que dice que el atajo está desactivado."""
+    return atajos.combinacion(config, atajo, tecla) or t("tutorial.desactivado")
+
+
+def pasos(config):
+    """Lista de textos: la introducción, un texto por paso y el cierre."""
+    nombre = config.get("teclado", "tecla")
+    tecla = textos.tecla(nombre)
+    lista = [t("tutorial.intro", tecla_larga=t(f"tutorial.tecla_{nombre}", tecla))]
+    numerados = [
+        t("tutorial.paso_hablar", tecla=tecla),
+        t("tutorial.paso_callar", tecla=tecla),
+        t("tutorial.paso_preguntas", tecla=tecla),
+        t("tutorial.paso_consola", atajo=_atajo(config, "consola", tecla)),
+        t("tutorial.paso_titulo", atajo=_atajo(config, "titulo", tecla)),
+        t("tutorial.paso_recomendaciones", atajo=_atajo(config, "recomendaciones", tecla)),
+        t("tutorial.paso_tutorial", atajo=_atajo(config, "tutorial", tecla)),
+        t("tutorial.paso_configuracion", atajo=_atajo(config, "configuracion", tecla)),
+        t("tutorial.paso_cerrar", tecla=tecla),
+    ]
+    lista += [f"{i}. {texto}" for i, texto in enumerate(numerados, 1)]
+    lista.append(t("tutorial.final"))
+    return lista
+
+
+def texto_completo(config):
+    return " ".join(pasos(config))

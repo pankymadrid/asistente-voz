@@ -15,6 +15,8 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
   https://orca.gnome.org — https://gitlab.gnome.org/GNOME/orca
   - Tomamos como referencia sus comandos, su control remoto por D-Bus y sus extensiones.
 - **Vosk y el modelo pequeño en español (vosk-model-small-es-0.42).** De Alpha Cephei y AC Technologies LLC. Apache 2.0.
+- **Modelo pequeño en inglés de Vosk (vosk-model-small-en-us-0.15), desde la versión 0.2.4.** De Alpha Cephei y
+  AC Technologies LLC. Apache 2.0. https://alphacephei.com/vosk/models
   https://alphacephei.com/vosk
   - Incluye Kaldi y OpenFST, ambos Apache 2.0.
 - **PortAudio.** De Ross Bencina, Phil Burk y colaboradores. MIT.

@@ -42,6 +42,10 @@ Los archivos quedan en:
 
 - Windows: `%APPDATA%\AsistenteVoz` (por ejemplo `C:\Users\tu-usuario\AppData\Roaming\AsistenteVoz`).
 - Linux: `~/.config/asistente-voz`.
+- Versión portable para pendrive (desde 0.2.4): en la carpeta `datos`, junto a `AsistenteVoz.exe`, en el mismo
+  pendrive. En ese modo el asistente no escribe nada en el computador donde lo usas: nada en `%APPDATA%`, nada en
+  el registro de Windows, no se inicia al encender y no guarda claves en el Administrador de credenciales. Para
+  borrar tus datos, borra la carpeta `datos` (o usa el botón "Desinstalar el asistente" de la configuración).
 
 ## La contraseña del equipo
 

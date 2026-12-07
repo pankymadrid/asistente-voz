@@ -67,7 +67,10 @@ class Oido:
         from vosk import Model, SetLogLevel
 
         SetLogLevel(-1)
-        self.modelo = Model(str(self.ruta_modelo))
+        ruta = self.ruta_modelo
+        modelo = Model(str(ruta))
+        if ruta == self.ruta_modelo:  # si se cambió de idioma mientras cargaba, no sirve
+            self.modelo = modelo
 
     def empezar(self, nombre_microfono=""):
         import sounddevice as sd

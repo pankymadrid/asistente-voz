@@ -18,6 +18,10 @@ Pasos:
    instalador oficial, para ofrecerlo si no hay lector de pantalla, y
    nvdaControllerClient.dll, para que el instalador hable por NVDA.
 6. Si encuentra Inno Setup (ISCC.exe), compila dist\\AsistenteVoz-VERSION-instalador.exe.
+7. Con --portable (nuevo en 0.2.4), arma además la versión para pendrive:
+   dist\\AsistenteVoz-VERSION-portable (carpeta) y dist\\AsistenteVoz-VERSION-portable.zip,
+   con el programa, portable.ini, la carpeta NVDA (instalador y licencia) y LEEME.txt.
+   Con --solo-portable, arma solo eso (sin compilar el instalador).
 """
 
 import argparse
@@ -26,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 PROYECTO = Path(__file__).resolve().parent.parent
@@ -40,7 +45,9 @@ sys.path.insert(0, str(PROYECTO))
 DATOS = ["ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md", "LICENCIAS.md",
          "PRIVACIDAD.md", "PERMISOS.txt",
          # Nuevos en 0.2.3: se pueden editar con el Bloc de notas.
-         "chistes.ini", "recetas.ini", "manifiesto.txt"]
+         "chistes.ini", "recetas.ini", "manifiesto.txt",
+         # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
+         "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
 CARPETAS = ["sonidos", "licencias", "lib", "modelos"]
 PROHIBIDOS = ("-asio", "clave-privada", "claves-privadas")
 
@@ -231,11 +238,84 @@ def compilar_instalador(iscc, v, nvda_exe=None):
     return SALIDA / f"AsistenteVoz-{v}-instalador.exe"
 
 
+# ------------------------------------------------------------------ versión portable (0.2.4)
+
+PORTABLE_INI = """# Asistente de voz - versión portable (pendrive).
+# Mientras este archivo esté junto a AsistenteVoz.exe, el asistente guarda todo en la
+# carpeta "datos" de aquí mismo y no escribe nada en el computador (ni en %APPDATA%
+# ni en el registro de Windows). No lo borres.
+[portable]
+version = {v}
+"""
+
+LEEME_PORTABLE = """ASISTENTE DE VOZ {v} - VERSIÓN PORTABLE (PENDRIVE)
+
+Español
+1. Abre AsistenteVoz.exe con Enter.
+2. Si aparece "Windows protegió su PC": aprieta Tab hasta "Más información" y Enter;
+   después Tab hasta "Ejecutar de todas formas" y Enter.
+3. La primera vez te pregunta el idioma: Español, aprieta 1. English, aprieta 2.
+   Después se abre el tutorial con los comandos básicos.
+4. Tus datos (configuración, agenda y registro) quedan en la carpeta "datos" del
+   pendrive. En el computador no queda nada.
+5. Si el computador no tiene lector de pantalla, el asistente habla con la voz de
+   Windows. En la carpeta NVDA está el instalador de NVDA: se puede usar sin
+   instalarlo, eligiendo "Continuar ejecutando".
+6. Para quitarlo, borra la carpeta.
+
+English
+1. Open AsistenteVoz.exe with Enter.
+2. If "Windows protected your PC" appears: press Tab until "More info" and Enter;
+   then Tab until "Run anyway" and Enter.
+3. The first time it asks for the language: Español, press 1. English, press 2.
+   Then the tutorial with the basic commands opens.
+4. Your data (settings, schedule and log) stays in the "datos" folder of the USB
+   drive. Nothing is left on the computer.
+5. If the computer has no screen reader, the assistant talks with the Windows
+   voice. The NVDA folder has the NVDA installer: you can use it without
+   installing it, by choosing "Continue running".
+6. To remove it, delete the folder.
+
+Licencia / License: GPL 2 or later (COPYING). NVDA: GPL 2 or later (NVDA\\licencia-NVDA.txt).
+"""
+
+
+def armar_portable(v):
+    """dist\\AsistenteVoz-VERSION-portable y su .zip, a partir del programa armado."""
+    carpeta = SALIDA / f"AsistenteVoz-{v}-portable"
+    if carpeta.exists():
+        shutil.rmtree(carpeta)  # solo la carpeta portable que armó este mismo programa
+    shutil.copytree(PROGRAMA, carpeta, ignore=shutil.ignore_patterns("datos", "__pycache__"))
+    (carpeta / "portable.ini").write_text(PORTABLE_INI.format(v=v), encoding="utf-8-sig")
+    (carpeta / "LEEME.txt").write_text(LEEME_PORTABLE.format(v=v), encoding="utf-8-sig")
+    nvda = carpeta / "NVDA"
+    nvda.mkdir()
+    instaladores = sorted(NVDA.glob("nvda_*.exe"))
+    if instaladores:
+        shutil.copy2(instaladores[-1], nvda / instaladores[-1].name)
+    else:
+        print("Atención: no está el instalador de NVDA en construccion\\nvda; la carpeta NVDA va sin él.")
+    shutil.copy2(PROYECTO / "licencias" / "NVDA-licencia-GPL-2-o-posterior.txt", nvda / "licencia-NVDA.txt")
+    revisar_prohibidos(carpeta)
+    archivo_zip = SALIDA / f"AsistenteVoz-{v}-portable.zip"
+    if archivo_zip.exists():
+        archivo_zip.unlink()
+    with zipfile.ZipFile(archivo_zip, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for ruta in sorted(carpeta.rglob("*")):
+            if ruta.is_file():
+                z.write(ruta, ruta.relative_to(SALIDA))
+    return carpeta, archivo_zip
+
+
 def main():
     p = argparse.ArgumentParser(description="Arma el instalador para Windows")
     p.add_argument("--iscc", help="ruta de ISCC.exe de Inno Setup")
     p.add_argument("--solo-instalador", action="store_true",
                    help="no volver a correr PyInstaller (usa construccion\\dist)")
+    p.add_argument("--portable", action="store_true",
+                   help="armar también la versión portable (carpeta y .zip en dist)")
+    p.add_argument("--solo-portable", action="store_true",
+                   help="armar solo la versión portable, sin compilar el instalador")
     args = p.parse_args()
     v = version()
     print(f"Versión {v}")
@@ -247,6 +327,13 @@ def main():
     revisar_prohibidos()
     preparar_textos()
     print(f"Programa listo en {PROGRAMA}")
+    if args.portable or args.solo_portable:
+        preparar_nvda()
+        carpeta, archivo_zip = armar_portable(v)
+        print(f"Versión portable lista: {carpeta}")
+        print(f"Zip: {archivo_zip} ({archivo_zip.stat().st_size / 1_000_000:.0f} MB)")
+        if args.solo_portable:
+            return 0
     iscc = buscar_iscc(args.iscc)
     if not iscc:
         print("Atención: no encontré Inno Setup (ISCC.exe). El programa quedó armado, "

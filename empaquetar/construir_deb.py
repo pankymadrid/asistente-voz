@@ -35,7 +35,9 @@ FECHA = int(time.time())
 
 ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md",
             "LICENCIAS.md", "PRIVACIDAD.md", "PERMISOS.txt",
-            "chistes.ini", "recetas.ini", "manifiesto.txt"]
+            "chistes.ini", "recetas.ini", "manifiesto.txt",
+            # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
+            "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
 CARPETAS = ["asistente", "sonidos", "licencias", "modelos"]
 NO_INCLUIR = ("__pycache__", ".pyc", "clave-privada", "claves-privadas", ".dll", ".exe")
 

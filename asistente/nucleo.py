@@ -13,10 +13,11 @@ import queue
 import threading
 import time
 
-from . import conexion, entretencion, permiso_sistema
+from . import conexion, entretencion, permiso_sistema, textos
 from .actuar import Acciones
 from .agenda import Agenda, decir_evento
-from .configuracion import TECLAS
+from .entender import normalizar
+from .textos import t
 
 log = logging.getLogger(__name__)
 
@@ -26,8 +27,9 @@ INSISTENCIAS_PARA_OFRECER = 3  # recién a la tercera vez ofrece revisar la cone
 REVISAR_CONEXION_CADA = 20  # segundos, mientras haya pedidos esperando internet
 REVISAR_AGENDA_CADA = 20    # segundos: avisos de la agenda
 AVISOS_ATRASADOS_HORAS = 12  # al iniciar, avisa los eventos que pasaron hace menos de esto
-PALABRAS_CONFIRMAR = {"ok", "si", "sí", "confirmar", "enter", "dale"}
-PALABRAS_CANCELAR = {"cancelar", "escape", "no"}
+PALABRAS_CONFIRMAR = {"ok", "si", "sí", "confirmar", "enter", "dale", "yes"}
+PALABRAS_CANCELAR = {"cancelar", "escape", "no", "cancel"}
+PRACTICA_VENCE_SEGUNDOS = 120  # tutorial: "Practicar ahora" espera que digas hola
 
 
 class Nucleo:
@@ -42,9 +44,15 @@ class Nucleo:
         self.pendiente = None          # (qué hacer si confirma, hora de la pregunta)
         self.al_salir = lambda: None
         self.al_abrir_configuracion = lambda: None
-        self.al_abrir_consola = lambda: self.decir("La consola solo está en el modo normal.")
+        self.al_abrir_consola = lambda: self.decir(t("nucleo.consola_solo_normal"))
         self.al_preguntar_cerrar = None  # ventana "¿Seguro?"; si no hay, se pregunta con la voz
-        self.al_abrir_ayuda = lambda: self.decir("Ayuda y contacto está en la configuración.")
+        self.al_abrir_ayuda = lambda: self.decir(t("nucleo.ayuda_en_config"))
+        self.al_abrir_tutorial = lambda: self.decir(self.texto_tutorial())  # sin ventanas: se dice
+        self.al_listo = lambda: None   # después del saludo (abre el tutorial, si corresponde)
+        self.saludo_dicho = threading.Event()
+        self.practicando = None        # hora en que empezó la práctica del tutorial
+        self.al_practica_lograda = lambda: None
+        self.ventana_pregunta = None   # ventana "¿Seguro?" que responde a Control derecho + Enter o Escape
         self.oyentes_decir = []          # funciones que reciben cada frase que se dice
         self.entretencion = entretencion.Entretencion()
         self.agenda = Agenda()
@@ -71,10 +79,29 @@ class Nucleo:
     def _cargar_modelo(self):
         try:
             self.oido.cargar()
-            self.enviar("listo")
+            if self.oido.listo:  # si se cambió de idioma mientras cargaba, espera el otro modelo
+                self.enviar("listo")
         except Exception as e:
             log.exception("No se pudo cargar el modelo")
             self.enviar("error_modelo", str(e))
+
+    def cambiar_idioma(self, idioma):
+        """Nuevo en 0.2.4: textos, órdenes y modelo de voz del otro idioma, sin reiniciar."""
+        from . import configuracion as cfg
+
+        textos.usar(idioma)
+        self.entendedor.archivo = cfg.ordenes_para(idioma)
+        self.entendedor._marca = None
+        self.entendedor.recargar_si_cambio()
+        ruta = cfg.modelo_para(idioma)
+        if getattr(self.oido, "ruta_modelo", ruta) != ruta:
+            self.oido.ruta_modelo = ruta
+            self.oido.modelo = None
+            threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
+        try:
+            self.voz.aplicar_config()  # una voz del idioma nuevo
+        except Exception:
+            log.exception("No se pudo cambiar la voz")
 
     def detener(self):
         self._cola.put(("fin", None))
@@ -93,10 +120,16 @@ class Nucleo:
     def manejar(self, tipo, dato=None):
         try:
             if tipo == "listo":
-                self.decir(self.saludo_inicial())
+                if not self.saludo_dicho.is_set():
+                    self.decir(self.saludo_inicial())
+                    self.saludo_dicho.set()
+                    self.al_listo()
+                else:  # se volvió a cargar el modelo al cambiar de idioma
+                    self.decir(t("nucleo.idioma_listo"))
             elif tipo == "error_modelo":
                 self.sonidos.tocar("error")
-                self.decir("No pude cargar el reconocimiento de voz. Revisa la carpeta modelos.")
+                self.decir(t("nucleo.error_modelo"))
+                self.saludo_dicho.set()
             elif tipo == "tecla":
                 self._tecla(dato)
             elif tipo == "texto":
@@ -109,10 +142,12 @@ class Nucleo:
                 self._internet_volvio()
             elif tipo == "aviso_agenda":
                 self._avisar_evento(dato)
+            elif tipo == "practicar":
+                self.empezar_practica()
         except Exception:
             log.exception("Error atendiendo %s", tipo)
             self.sonidos.tocar("error")
-            self.decir("Ocurrió un error. Quedó anotado en el registro.")
+            self.decir(t("nucleo.error"))
 
     # ------------------------------------------------------------ hablar
 
@@ -134,17 +169,49 @@ class Nucleo:
     def saludo_inicial(self):
         """Al iniciar: "Buenas tardes, Panky. Asistente listo." (o sin saludo, si se apagó)."""
         if not self.config.get("general", "saludo"):
-            return self.saludo("Asistente listo.")
-        return self.saludo(entretencion.saludo_segun_hora() + ".") + " Asistente listo."
+            return self.saludo(t("nucleo.listo"))
+        hola = entretencion.saludo_segun_hora()
+        if textos.actual() != "es":
+            hola = t({"Buenos días": "saludo.manana", "Buenas tardes": "saludo.tarde"}.get(hola, "saludo.noche"))
+        return self.saludo(hola + ".") + " " + t("nucleo.listo")
 
     def despedida(self):
         """Frase al cerrar: una despedida al azar, o "Hasta luego." si se desactivaron."""
-        if self.config.get("general", "despedidas"):
+        if self.config.get("general", "despedidas") and textos.actual() == "es":
             return entretencion.despedida()
-        return "Hasta luego."
+        return t("nucleo.hasta_luego")
 
     def nombre_tecla(self):
-        return TECLAS[self.config.get("teclado", "tecla")]
+        return textos.tecla(self.config.get("teclado", "tecla"))
+
+    def texto_tutorial(self):
+        from . import tutorial
+
+        return tutorial.texto_completo(self.config)
+
+    def empezar_practica(self):
+        """Tutorial, botón "Practicar ahora": espera que la persona diga hola."""
+        self.practicando = time.time()
+        tecla = self.nombre_tecla()
+        self.decir(t("tutorial.practica", tecla=tecla))
+
+    def _revisar_practica(self, texto):
+        """Si se está practicando, revisa si dijo hola. True si ya respondió."""
+        if self.practicando is None:
+            return False
+        if time.time() - self.practicando > PRACTICA_VENCE_SEGUNDOS:
+            self.practicando = None
+            return False
+        palabras = normalizar(texto).split()
+        if any(p in ("hola", "hello", "hi", "ola") for p in palabras):
+            self.practicando = None
+            self.sonidos.tocar("ok")
+            self.decir(t("tutorial.felicitaciones"))
+            self.al_practica_lograda()
+        else:
+            self.sonidos.tocar("error")
+            self.decir(t("tutorial.otra_vez", texto=texto or "nada"))
+        return True
 
     # ------------------------------------------------------------ teclas
 
@@ -168,8 +235,10 @@ class Nucleo:
             self.decir(self.despedida())
             self.salir()
         elif accion == "atajo_titulo":
-            r = self.acciones.accion_titulo(None, False)
-            self.decir(r.respuesta or r.error)
+            self.decir(self.acciones.titulo_con_programa())  # programa y título (0.2.4)
+        elif accion == "atajo_tutorial":
+            self.voz.callar()
+            self.al_abrir_tutorial()
         elif accion == "atajo_consola":
             self.voz.callar()
             self.al_abrir_consola()
@@ -179,13 +248,15 @@ class Nucleo:
         elif accion == "atajo_recomendaciones":
             self.decir(self.acciones.recomendaciones())
         elif accion == "atajo_cerrar":
-            if self.pendiente is not None:
+            if self.ventana_pregunta is not None:
+                self.ventana_pregunta(False)  # hay una ventana preguntando: es "no"
+            elif self.pendiente is not None:
                 self.cancelar()  # hay algo esperando: solo se cancela
             elif self.al_preguntar_cerrar is not None:
                 self.voz.callar()
                 self.al_preguntar_cerrar()
             else:
-                self._preguntar("¿Seguro que quieres cerrar el asistente?", self.cerrar_con_despedida)
+                self._preguntar(t("cerrar.pregunta"), self.cerrar_con_despedida)
 
     def cerrar_con_despedida(self):
         self.decir(self.despedida())
@@ -195,14 +266,14 @@ class Nucleo:
         self.voz.callar()
         if not self.oido.listo:
             self.sonidos.tocar("error")
-            self.decir("Todavía estoy preparando el reconocimiento de voz.")
+            self.decir(t("nucleo.preparando_voz"))
             return
         try:
             self.oido.empezar(self.config.get("microfono", "nombre"))
         except Exception:
             log.exception("No se pudo abrir el micrófono")
             self.sonidos.tocar("error")
-            self.decir("No pude usar el micrófono.")
+            self.decir(t("nucleo.sin_microfono"))
             return
         self.sonidos.tocar("empezar")
 
@@ -231,9 +302,11 @@ class Nucleo:
         self._quitar_pendiente()
         texto = (texto or "").replace("﻿", "").strip()
         log.info("ESCUCHÓ: %r", texto)
+        if self._revisar_practica(texto):
+            return
         if not texto:
             self.sonidos.tocar("error")
-            self.decir("No escuché nada.")
+            self.decir(t("nucleo.no_escuche"))
             return
         intencion = self.entendedor.entender(texto)
         if intencion is None:
@@ -242,12 +315,12 @@ class Nucleo:
                 self._sugerir(texto, sugerencia)
             else:
                 self.sonidos.tocar("error")
-                self.decir(f"Escuché: {texto}. No conozco esa orden.")
+                self.decir(t("nucleo.no_conozco", texto=texto))
             return
         self.ejecutar(intencion)
 
     def _sugerir(self, texto, sugerencia):
-        self._preguntar(f"Escuché: {texto}. ¿Quisiste decir: {sugerencia}?",
+        self._preguntar(t("nucleo.quisiste_decir", texto=texto, sugerencia=sugerencia),
                         lambda: self.procesar_texto(sugerencia))
 
     def ejecutar(self, intencion, confirmado=False, autorizado=False):
@@ -255,7 +328,7 @@ class Nucleo:
         log.info("ORDEN: %s (nivel %d) dato=%r", orden.clave, orden.nivel, intencion.parametro)
         if orden.nivel >= 4:
             self.sonidos.tocar("error")
-            self.decir("Esa orden es delicada y todavía no está permitida.")
+            self.decir(t("nucleo.delicada"))
             return
         if orden.internet and not self.acciones.puede_sin_internet(orden):
             if not self.hay_internet():
@@ -418,7 +491,7 @@ class Nucleo:
         self._preguntas_hechas += 1
         if instrucciones and self._preguntas_hechas <= VECES_CON_INSTRUCCIONES:
             tecla = self.nombre_tecla()
-            frase += f" {tecla} más Enter para sí; {tecla} más Escape para cancelar."
+            frase += " " + t("nucleo.instrucciones", tecla=tecla)
         self.sonidos.tocar("pregunta")
         self.decir(frase)
 
@@ -428,18 +501,24 @@ class Nucleo:
             self.detector.esperando_confirmacion = False
 
     def confirmar(self):
+        if self.ventana_pregunta is not None:
+            self.ventana_pregunta(True)
+            return
         if self.pendiente is None:
             return
         accion, hora = self.pendiente
         self._quitar_pendiente()
         if time.time() - hora > PREGUNTA_VENCE_SEGUNDOS:
             self.sonidos.tocar("error")
-            self.decir("La pregunta ya venció. Vuelve a decir la orden.")
+            self.decir(t("nucleo.vencida"))
             return
         self.voz.callar()
         accion()
 
     def cancelar(self):
+        if self.ventana_pregunta is not None:
+            self.ventana_pregunta(False)
+            return
         if self.pendiente is None:
             return
         self._quitar_pendiente()
@@ -448,7 +527,7 @@ class Nucleo:
         if modo in ("sonido", "mixta", "ambos"):
             self.sonidos.tocar("cancelar")
         if modo in ("frase", "ambos"):
-            self.decir("Cancelado.")
+            self.decir(t("nucleo.cancelado"))
 
     def salir(self):
         self.terminado.set()

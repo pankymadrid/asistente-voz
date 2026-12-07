@@ -11,6 +11,9 @@
 - Calendario y agenda: avisos, ver y borrar eventos, importar y exportar .ics,
   y el calendario conectado (preparado, sin conectar todavía).
 - Diccionario: instalación liviana o completa.
+- Nuevo en 0.2.4: Tutorial, la pregunta "¿Seguro?" que también responde a
+  Control derecho + Enter o Escape, y desinstalar (también en la configuración).
+  Las ventanas principales usan textos.t() para el español y el inglés.
 
 Mismas reglas de accesibilidad que ventana_config.py: controles estándar, cada
 uno con su etiqueta antes y una letra para Alt; Enter acepta y Escape cierra.
@@ -19,6 +22,7 @@ uno con su etiqueta antes y una letra para Alt; Enter acepta y Escape cierra.
 import datetime
 import logging
 import platform
+import shutil
 import subprocess
 import sys
 import threading
@@ -29,8 +33,10 @@ import wx
 
 from . import NOMBRE, VERSION, atajos, calendarios, colores, credenciales, diccionario, proveedores_ia
 from . import configuracion as cfg
+from . import textos, tutorial
 from .agenda import decir_evento
 from .configuracion import carpeta_datos, enlace
+from .textos import t
 
 log = logging.getLogger(__name__)
 
@@ -71,13 +77,13 @@ def _valor(control):
 def _botones_aceptar(padre, sizer, solo_cerrar=False):
     botones = wx.StdDialogButtonSizer()
     if solo_cerrar:
-        cerrar = wx.Button(padre, wx.ID_CANCEL, "Cerrar")
+        cerrar = wx.Button(padre, wx.ID_CANCEL, t("boton.cerrar"))
         botones.AddButton(cerrar)
     else:
-        aceptar = wx.Button(padre, wx.ID_OK, "Aceptar")
+        aceptar = wx.Button(padre, wx.ID_OK, t("boton.aceptar"))
         aceptar.SetDefault()
         botones.AddButton(aceptar)
-        botones.AddButton(wx.Button(padre, wx.ID_CANCEL, "Cancelar"))
+        botones.AddButton(wx.Button(padre, wx.ID_CANCEL, t("boton.cancelar")))
     botones.Realize()
     sizer.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
 
@@ -92,9 +98,9 @@ def _aviso(padre, texto, titulo=NOMBRE, icono=wx.ICON_INFORMATION):
     wx.MessageBox(texto, titulo, wx.OK | icono, padre)
 
 
-def _pregunta(padre, texto, titulo=NOMBRE, si="&Sí", no="&No"):
+def _pregunta(padre, texto, titulo=NOMBRE, si=None, no=None):
     d = wx.MessageDialog(padre, texto, titulo, wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION)
-    d.SetYesNoLabels(si, no)
+    d.SetYesNoLabels(si or t("boton.si"), no or t("boton.no"))
     try:
         return d.ShowModal() == wx.ID_YES
     finally:
@@ -115,16 +121,15 @@ class Consola(wx.Dialog):
     """
 
     def __init__(self, padre, nucleo):
-        super().__init__(padre, title="Consola del asistente de voz",
+        super().__init__(padre, title=t("consola.titulo"),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.nucleo = nucleo
         panel = wx.Panel(self)
         s = wx.BoxSizer(wx.VERTICAL)
-        _texto(panel, s, "Escribe una orden, igual que la dirías por voz, y aprieta Enter. "
-                         "Para responder una pregunta, escribe sí o no. Escape cierra la consola.")
-        _texto(panel, s, "&Orden:")
+        _texto(panel, s, t("consola.explicacion"))
+        _texto(panel, s, t("consola.orden"))
         self.orden = _agregar(s, wx.TextCtrl(panel, style=wx.TE_PROCESS_ENTER, size=(ANCHO, -1)))
-        _texto(panel, s, "&Respuestas (la última abajo):")
+        _texto(panel, s, t("consola.respuestas"))
         self.respuestas = _agregar(s, wx.TextCtrl(
             panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, size=(ANCHO, 160)))
         _botones_aceptar(panel, s, solo_cerrar=True)
@@ -147,7 +152,7 @@ class Consola(wx.Dialog):
         if not texto:
             return
         self.orden.SetValue("")
-        self.respuestas.AppendText(f"Tú: {texto}\n")
+        self.respuestas.AppendText(t("consola.tu", texto=texto) + "\n")
         self.nucleo.enviar("escrito", texto)
 
     def _oir(self, texto):
@@ -155,7 +160,7 @@ class Consola(wx.Dialog):
 
     def _agregar_respuesta(self, texto):
         if self:
-            self.respuestas.AppendText(f"Asistente: {texto}\n")
+            self.respuestas.AppendText(t("consola.asistente", texto=texto) + "\n")
 
     def _cerrar(self, evento):
         try:
@@ -175,13 +180,13 @@ class PreguntaCerrar(wx.Dialog):
     """
 
     def __init__(self, padre, config=None):
-        super().__init__(padre, title="Cerrar el asistente de voz")
+        super().__init__(padre, title=t("cerrar.titulo"))
         panel = wx.Panel(self)
         s = wx.BoxSizer(wx.VERTICAL)
-        _texto(panel, s, "¿Seguro que quieres cerrar el asistente?")
+        _texto(panel, s, t("cerrar.pregunta"))
         fila = wx.BoxSizer(wx.HORIZONTAL)
-        si = wx.Button(panel, wx.ID_YES, "&Sí, cerrar")
-        no = wx.Button(panel, wx.ID_NO, "&No")
+        si = wx.Button(panel, wx.ID_YES, t("cerrar.si"))
+        no = wx.Button(panel, wx.ID_NO, t("boton.no"))
         fila.Add(si, 0, wx.RIGHT, 8)
         fila.Add(no)
         s.Add(fila, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
@@ -222,20 +227,22 @@ def desinstalador():
 
 
 class AyudaContacto(wx.Dialog):
-    def __init__(self, padre, config, donaciones=None, al_desinstalar=None):
-        super().__init__(padre, title="Ayuda y contacto")
+    def __init__(self, padre, config, donaciones=None, al_desinstalar=None, nucleo=None, al_tutorial=None):
+        super().__init__(padre, title=t("ayuda.titulo"))
         self.config = config
         self.donaciones = donaciones
         self.al_desinstalar = al_desinstalar
+        self.nucleo = nucleo
+        self.al_tutorial = al_tutorial
         panel = wx.Panel(self)
         s = wx.BoxSizer(wx.VERTICAL)
-        _texto(panel, s, "Por ahora, los errores y comentarios se envían a la página del proyecto en "
-                         "GitHub (hace falta una cuenta gratuita de GitHub). Nada se envía solo.")
-        primero = _boton(panel, s, "Enviar un &error...", self._error)
-        _boton(panel, s, "Enviar un &comentario o sugerencia...", self._comentario)
-        _boton(panel, s, "C&ontacto...", self._contacto)
-        _boton(panel, s, "&Donaciones...", self._donaciones)
-        _boton(panel, s, "Desinstalar el &programa...", self._desinstalar)
+        _texto(panel, s, t("ayuda.explicacion"))
+        primero = _boton(panel, s, t("ayuda.tutorial"), self._tutorial)
+        _boton(panel, s, t("ayuda.error"), self._error)
+        _boton(panel, s, t("ayuda.comentario"), self._comentario)
+        _boton(panel, s, t("ayuda.contacto"), self._contacto)
+        _boton(panel, s, t("ayuda.donaciones"), self._donaciones)
+        _boton(panel, s, t("ayuda.desinstalar"), self._desinstalar)
         _botones_aceptar(panel, s, solo_cerrar=True)
         self.SetEscapeId(wx.ID_CANCEL)
         _terminar(self, panel, s, config)
@@ -271,24 +278,268 @@ class AyudaContacto(wx.Dialog):
         with OpcionesDonacion(self, self.donaciones or Donaciones(self.config)) as d:
             d.ShowModal()
 
+    def _tutorial(self, evento):
+        if self.al_tutorial:
+            self.al_tutorial()
+            return
+        with Tutorial(self, self.config, self.nucleo) as d:
+            d.ShowModal()
+
     def _desinstalar(self, evento):
-        if sys.platform != "win32":
-            _aviso(self, "Para desinstalar en Debian, abre una terminal y escribe: "
-                         "sudo apt remove asistente-voz", "Desinstalar")
+        def cerrar_y_seguir(mensaje):
+            self.EndModal(wx.ID_CANCEL)
+            if self.al_desinstalar:
+                self.al_desinstalar(mensaje)
+
+        desinstalar(self, self.config, self.nucleo, cerrar_y_seguir)
+
+
+# ------------------------------------------------------------------ desinstalar (0.2.4)
+
+class PreguntaSegura(wx.Dialog):
+    """Pregunta con Sí y No que también se responde con Control derecho + Enter (sí)
+    o Control derecho + Escape (no). Lee la pregunta en voz alta. El foco queda en No."""
+
+    def __init__(self, padre, texto, titulo, si, no, config=None, nucleo=None, hablada=None):
+        super().__init__(padre, title=titulo)
+        self.nucleo = nucleo
+        self.hablada = hablada or texto
+        panel = wx.Panel(self)
+        s = wx.BoxSizer(wx.VERTICAL)
+        _texto(panel, s, texto)
+        fila = wx.BoxSizer(wx.HORIZONTAL)
+        self.si = wx.Button(panel, wx.ID_YES, si)
+        self.no = wx.Button(panel, wx.ID_NO, no)
+        fila.Add(self.si, 0, wx.RIGHT, 8)
+        fila.Add(self.no)
+        s.Add(fila, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
+        self.si.Bind(wx.EVT_BUTTON, lambda e: self.responder(True))
+        self.no.Bind(wx.EVT_BUTTON, lambda e: self.responder(False))
+        self.Bind(wx.EVT_CHAR_HOOK, self._tecla)
+        self.SetEscapeId(wx.ID_NO)
+        self.no.SetDefault()
+        _terminar(self, panel, s, config)
+        self.no.SetFocus()
+
+    def _tecla(self, evento):
+        if evento.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and evento.ControlDown():
+            self.responder(True)
             return
-        ruta = desinstalador()
-        if ruta is None:
-            _aviso(self, "Esta copia del asistente no está instalada (se ejecuta desde el código), "
-                         "así que no hay desinstalador.", "Desinstalar")
+        if evento.GetKeyCode() == wx.WXK_ESCAPE:
+            self.responder(False)
             return
-        if not _pregunta(self, "¿Seguro que quieres desinstalar el asistente de voz? Se cerrará el asistente "
-                               "y se abrirá el desinstalador, que pregunta antes de borrar tus datos.",
-                         "Desinstalar", "&Sí, desinstalar", "&No"):
-            return
-        subprocess.Popen([str(ruta)])
-        self.EndModal(wx.ID_CANCEL)
-        if self.al_desinstalar:
-            self.al_desinstalar()
+        evento.Skip()
+
+    def responder(self, si):
+        if self.IsModal():
+            self.EndModal(wx.ID_YES if si else wx.ID_NO)
+
+    def ShowModal(self):
+        n = self.nucleo
+        if n is not None:
+            n.ventana_pregunta = lambda si: wx.CallAfter(self.responder, si)
+            if n.detector is not None:
+                n.detector.esperando_confirmacion = True
+            wx.CallLater(700, n.enviar, "decir", self.hablada)
+        try:
+            return super().ShowModal()
+        finally:
+            if n is not None:
+                n.ventana_pregunta = None
+                if n.detector is not None and n.pendiente is None:
+                    n.detector.esperando_confirmacion = False
+
+
+def preguntar_seguro(padre, texto, titulo, si, no, config=None, nucleo=None, hablada=None):
+    d = PreguntaSegura(padre, texto, titulo, si, no, config, nucleo, hablada)
+    try:
+        return d.ShowModal() == wx.ID_YES
+    finally:
+        d.Destroy()
+
+
+def _nombre_tecla(config):
+    return textos.tecla(config.get("teclado", "tecla")) if config else textos.tecla("control_derecho")
+
+
+def desinstalar(padre, config, nucleo=None, al_desinstalar=None):
+    """Botón "Desinstalar el asistente" (en la configuración y en Ayuda y contacto).
+
+    Pregunta primero. Instalado: abre el desinstalador (unins000.exe), que pregunta
+    si borrar los datos personales, y cierra el asistente. Portable: explica que basta
+    con borrar la carpeta y ofrece borrar solo los datos personales.
+    Devuelve True si se siguió adelante."""
+    tecla = _nombre_tecla(config)
+    pregunta = t("desinstalar.pregunta")
+    if not preguntar_seguro(padre, pregunta, t("desinstalar.titulo"), t("desinstalar.si"), t("boton.no"),
+                            config, nucleo, pregunta + " " + t("desinstalar.teclas", tecla=tecla)):
+        return False
+    al_desinstalar = al_desinstalar or (lambda mensaje: None)
+    if cfg.es_portable():
+        return _desinstalar_portable(padre, config, nucleo, al_desinstalar)
+    if sys.platform != "win32":
+        _aviso(padre, t("desinstalar.linux"), t("desinstalar.titulo"))
+        return False
+    ruta = desinstalador()
+    if ruta is None:
+        _aviso(padre, t("desinstalar.sin_instalar"), t("desinstalar.titulo"))
+        return False
+    subprocess.Popen([str(ruta)])
+    al_desinstalar(t("desinstalar.cierro"))
+    return True
+
+
+def _desinstalar_portable(padre, config, nucleo, al_desinstalar):
+    datos = carpeta_datos()
+    texto = t("desinstalar.portable", carpeta=str(datos))
+    if not preguntar_seguro(padre, texto, t("desinstalar.titulo"), t("desinstalar.borrar_datos"),
+                            t("boton.no"), config, nucleo):
+        return False
+    borrar_datos_personales(datos)
+    al_desinstalar(t("desinstalar.datos_borrados"))
+    return True
+
+
+def borrar_datos_personales(datos):
+    """Borra la carpeta de datos (solo la de la versión portable, junto al programa)."""
+    import logging as _logging
+
+    # El registro está abierto: se cierra antes de borrarlo.
+    raiz = _logging.getLogger()
+    for manejador in list(raiz.handlers):
+        if isinstance(manejador, _logging.FileHandler):
+            raiz.removeHandler(manejador)
+            manejador.close()
+    if datos.exists() and datos.name == "datos" and datos.parent == cfg.PROYECTO:
+        shutil.rmtree(datos, ignore_errors=True)
+        return not datos.exists()
+    return False
+
+
+# ------------------------------------------------------------------ idioma (0.2.4)
+
+PREGUNTA_IDIOMA = ("Elige el idioma. Choose your language. Español: aprieta 1. English: press 2. "
+                   "Enter: español.")
+
+
+class ElegirIdioma(wx.Dialog):
+    """Primer inicio de la versión portable: la pregunta va en los dos idiomas."""
+
+    def __init__(self, padre, actual="es"):
+        super().__init__(padre, title="Idioma / Language")
+        self.idioma = actual if actual in cfg.IDIOMAS else "es"
+        panel = wx.Panel(self)
+        s = wx.BoxSizer(wx.VERTICAL)
+        _texto(panel, s, PREGUNTA_IDIOMA)
+        fila = wx.BoxSizer(wx.HORIZONTAL)
+        self.botones = {}
+        for numero, (clave, nombre) in enumerate(cfg.IDIOMAS.items(), 1):
+            b = wx.Button(panel, label=f"&{numero}. {nombre}")
+            b.Bind(wx.EVT_BUTTON, lambda e, k=clave: self.elegir(k))
+            fila.Add(b, 0, wx.RIGHT, 8)
+            self.botones[clave] = b
+        s.Add(fila, 0, wx.ALL, 8)
+        self.Bind(wx.EVT_CHAR_HOOK, self._tecla)
+        _terminar(self, panel, s, None)
+        self.botones["es"].SetDefault()
+        self.botones["es"].SetFocus()
+
+    def _tecla(self, evento):
+        tecla = evento.GetKeyCode()
+        numeros = {ord("1"): "es", ord("2"): "en", wx.WXK_NUMPAD1: "es", wx.WXK_NUMPAD2: "en"}
+        if tecla in numeros:
+            self.elegir(numeros[tecla])
+        elif tecla == wx.WXK_ESCAPE:
+            self.elegir(self.idioma)
+        else:
+            evento.Skip()
+
+    def elegir(self, idioma):
+        self.idioma = idioma
+        if self.IsModal():
+            self.EndModal(wx.ID_OK)
+
+
+# ------------------------------------------------------------------ tutorial (0.2.4)
+
+class CuadroPaso(wx.TextCtrl):
+    """Cuadro de solo lectura que sí recibe el foco con Tab (wx los salta si son de una
+    línea). NVDA lee el paso completo al llegar."""
+
+    def AcceptsFocusFromKeyboard(self):
+        return True
+
+
+class Tutorial(wx.Dialog):
+    """Tutorial de los comandos básicos. Cada parte es un cuadro de solo lectura que
+    recibe el foco con Tab (NVDA la lee entera); después vienen la casilla y los botones."""
+
+    def __init__(self, padre, config, nucleo=None, guardar=True):
+        super().__init__(padre, title=t("tutorial.titulo"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.config = config
+        self.nucleo = nucleo
+        self.guardar = guardar
+        self._leer_luego = None
+        panel = wx.Panel(self)
+        s = wx.BoxSizer(wx.VERTICAL)
+        self.pasos = tutorial.pasos(config)
+        self.cuadros = []
+        for i, texto in enumerate(self.pasos, 1):
+            _texto(panel, s, t("tutorial.parte", n=i, total=len(self.pasos)))
+            cuadro = _agregar(s, CuadroPaso(panel, value=texto, style=wx.TE_READONLY, size=(ANCHO + 160, -1)))
+            cuadro.SetToolTip(texto)
+            self.cuadros.append(cuadro)
+        self.no_mostrar = _agregar(s, wx.CheckBox(panel, label=t("tutorial.no_mostrar")))
+        self.no_mostrar.SetValue(not config.get("tutorial", "mostrar_al_iniciar"))
+        fila = wx.BoxSizer(wx.HORIZONTAL)
+        for etiqueta, funcion in ((t("tutorial.leer"), self._leer), (t("tutorial.practicar"), self._practicar)):
+            b = wx.Button(panel, label=etiqueta)
+            b.Bind(wx.EVT_BUTTON, funcion)
+            fila.Add(b, 0, wx.RIGHT, 8)
+        cerrar = wx.Button(panel, wx.ID_CANCEL, t("tutorial.cerrar"))
+        fila.Add(cerrar)
+        s.Add(fila, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
+        self.SetEscapeId(wx.ID_CANCEL)
+        self.Bind(wx.EVT_BUTTON, self._cerrar, id=wx.ID_CANCEL)
+        self.Bind(wx.EVT_CLOSE, self._cerrar)
+        _terminar(self, panel, s, config)
+        self.cuadros[0].SetFocus()
+
+    def texto(self):
+        return " ".join(self.pasos)
+
+    def _decir(self, texto):
+        if self.nucleo is not None:
+            self.nucleo.enviar("decir", texto)
+
+    def leer_en_voz_alta(self, retraso=900):
+        """Lo lee el asistente, un poco después de que NVDA diga dónde está el foco."""
+        self._leer_luego = wx.CallLater(retraso, self._decir, self.texto())
+
+    def _leer(self, evento):
+        if self.nucleo is not None:
+            self.nucleo.voz.callar()
+        self._decir(self.texto())
+
+    def _practicar(self, evento):
+        if self.nucleo is not None:
+            self.nucleo.voz.callar()
+            self.nucleo.enviar("practicar")
+
+    def guardar_casilla(self):
+        mostrar = not self.no_mostrar.GetValue()
+        if self.guardar and mostrar != self.config.get("tutorial", "mostrar_al_iniciar"):
+            self.config.set("tutorial", "mostrar_al_iniciar", mostrar)
+            self.config.guardar()
+
+    def _cerrar(self, evento):
+        if self._leer_luego is not None:
+            self._leer_luego.Stop()
+        self.guardar_casilla()
+        if self.IsModal():
+            self.EndModal(wx.ID_CANCEL)
+        else:
+            self.Destroy()
 
 
 # ------------------------------------------------------------------ atajos
@@ -308,7 +559,7 @@ class Atajos(wx.Dialog):
         self.opciones = {}
         letras = iter("123456789")
         for atajo, (descripcion, _) in atajos.ATAJOS.items():
-            self.opciones[atajo] = _choice(panel, s, f"&{next(letras)}. {descripcion}:", atajos.OPCIONES,
+            self.opciones[atajo] = _choice(panel, s, f"&{next(letras)}. {atajos.descripcion(atajo)}:", atajos.OPCIONES,
                                            config.get("atajos", atajo))
         _boton(panel, s, "&Restablecer los atajos de fábrica", self._restablecer)
         _botones_aceptar(panel, s)
@@ -428,7 +679,11 @@ class ConexionIA(wx.Dialog):
         config.set("ia", "direccion", self.direccion.GetValue().strip())
         config.set("ia", "modelo", self.modelo.GetValue().strip())
         clave = self.clave.GetValue().strip()
-        if clave and p.necesita_clave:
+        if clave and p.necesita_clave and cfg.es_portable():
+            # Versión portable: el llavero es del computador prestado; no se deja nada ahí.
+            _aviso(self, "En la versión portable no se guardan claves, porque quedarían en este computador. "
+                         "No se guardó.", "Clave", wx.ICON_WARNING)
+        elif clave and p.necesita_clave:
             try:
                 credenciales.guardar("ia", p.clave, clave)
             except Exception:

@@ -69,16 +69,25 @@ class MotorNVDA:
         pass  # NVDA sigue hablando aunque el asistente se cierre
 
 
-def _es_espanol(token):
+# Idioma del asistente -> (final del código de idioma de Windows, palabras en la descripción).
+# Los códigos de Windows para español terminan en "0a" (80a, c0a) y para inglés en "09" (409, 809).
+CODIGOS_IDIOMA = {"es": ("0a", ("spanish", "español")), "en": ("09", ("english", "inglés"))}
+
+
+def _es_del_idioma(token, idioma="es"):
+    final, palabras = CODIGOS_IDIOMA.get(idioma, CODIGOS_IDIOMA["es"])
     try:
         idiomas = token.GetAttribute("Language").lower().split(";")
-        # Los códigos de idioma de Windows para español terminan en "0a" (por ejemplo 80a, c0a).
-        if any(i.strip().endswith("0a") for i in idiomas):
+        if any(i.strip().endswith(final) for i in idiomas):
             return True
     except Exception:
         pass
     d = token.GetDescription().lower()
-    return "spanish" in d or "español" in d
+    return any(p in d for p in palabras)
+
+
+def _es_espanol(token):
+    return _es_del_idioma(token, "es")
 
 
 def _tokens_onecore():
@@ -124,10 +133,13 @@ def elegir_voz(sp, clave):
                 sp.Voice = t
                 return
         log.warning("No encontré la voz %r; uso la predeterminada", clave)
-    if _es_espanol(sp.Voice):
+    from . import textos
+
+    idioma = textos.actual()
+    if _es_del_idioma(sp.Voice, idioma):
         return
     for t in list(sp.GetVoices()) + _tokens_onecore():
-        if _es_espanol(t):
+        if _es_del_idioma(t, idioma):
             sp.Voice = t
             return
 

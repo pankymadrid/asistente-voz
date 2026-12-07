@@ -38,5 +38,11 @@ todo después, en la configuración.
 9. Guardar su configuración, y tu nombre si lo das, solo en tu computador.
    Ver PRIVACIDAD.md.
 
+10. Desde la versión 0.2.4: abrir el tutorial al iniciar (hasta que marques
+    "No volver a mostrar este tutorial al iniciar"), y abrir el desinstalador
+    solo si lo pides y lo confirmas. En la versión portable (pendrive), todo
+    queda en la carpeta "datos" del pendrive: no escribe nada en el
+    computador donde lo usas.
+
 El asistente es software libre (licencia GPL 2 o posterior) y se entrega sin
 ninguna garantía. Las donaciones son voluntarias y nunca bloquean ninguna función.

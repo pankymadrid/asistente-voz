@@ -22,7 +22,9 @@ log = logging.getLogger(__name__)
 
 UMBRAL_SUGERENCIA = 0.6
 PALABRAS_DE_RELLENO = {"el", "la", "los", "las", "mi", "mis", "un", "una", "carpeta",
-                       "programa", "aplicacion", "de", "del", "me", "porfa", "por", "favor"}
+                       "programa", "aplicacion", "de", "del", "me", "porfa", "por", "favor",
+                       # inglés (0.2.4)
+                       "the", "my", "a", "an", "folder", "program", "app", "please"}
 
 
 def normalizar(texto):
@@ -38,7 +40,7 @@ def limpiar_nombre(texto):
     palabras = texto.split()
     while palabras and normalizar(palabras[0]) in PALABRAS_DE_RELLENO:
         palabras.pop(0)
-    while palabras and normalizar(palabras[-1]) in {"por", "favor", "porfa"}:
+    while palabras and normalizar(palabras[-1]) in {"por", "favor", "porfa", "please"}:
         palabras.pop()
     return " ".join(palabras)
 
@@ -202,7 +204,9 @@ class Entendedor:
             if o.parametro:
                 continue
             candidatos += list(zip(o.normalizadas, o.frases))
-        verbo = "abre"
+        from .textos import t
+
+        verbo = t("actuar.verbo_abrir")
         for alias_n, (_, alias) in list(self.todos_los_nombres().items()) + list(self.carpetas.items()):
             candidatos.append((f"{verbo} {alias_n}", f"{verbo} {alias}"))
         mejor, puntaje = None, 0.0

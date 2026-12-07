@@ -20,16 +20,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import agenda as agenda_mod
-from . import atajos, calculadora, diccionario, entretencion, fechas, lectura
+from . import atajos, calculadora, diccionario, entretencion, fechas, lectura, textos
 from . import entender as entender_mod
-from .configuracion import TECLAS
 from .entender import normalizar
+from .textos import t
 
 log = logging.getLogger(__name__)
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre"]
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
 
 # Carpetas personales de Windows (identificadores oficiales, "Known Folders").
 CARPETAS_WINDOWS = {
@@ -230,12 +233,16 @@ class Acciones:
     def accion_hora(self, intencion, confirmado):
         ahora = datetime.datetime.now()
         h, m = ahora.hour, ahora.minute
+        if textos.actual() == "en":
+            return Resultado(respuesta=f"It's {h}:{m:02d}.")
         inicio = "Es la 1" if h == 1 else f"Son las {h}"
         resto = " en punto." if m == 0 else f" con {m} minuto{'s' if m != 1 else ''}."
         return Resultado(respuesta=inicio + resto)
 
     def accion_dia(self, intencion, confirmado):
         hoy = datetime.date.today()
+        if textos.actual() == "en":
+            return Resultado(respuesta=f"Today is {DAYS[hoy.weekday()]}, {MONTHS[hoy.month - 1]} {hoy.day}, {hoy.year}.")
         return Resultado(respuesta=f"Hoy es {DIAS[hoy.weekday()]} {hoy.day} de "
                                    f"{MESES[hoy.month - 1]} de {hoy.year}.")
 
@@ -245,38 +252,49 @@ class Acciones:
         try:
             texto = lectura.portapapeles()
         except OSError:
-            return Resultado(error="No pude leer el portapapeles.")
+            return Resultado(error=t("actuar.portapapeles_error"))
         if not texto or not texto.strip():
-            return Resultado(respuesta="No hay texto copiado.")
+            return Resultado(respuesta=t("actuar.sin_copiado"))
         return Resultado(respuesta=texto)
 
     def accion_titulo(self, intencion, confirmado):
         titulo = lectura.titulo()
-        return Resultado(respuesta=titulo or "La ventana activa no tiene título.")
+        return Resultado(respuesta=titulo or t("actuar.sin_titulo"))
+
+    def titulo_con_programa(self):
+        """Control derecho + F11 (0.2.4): nombre del programa y título, por ejemplo "Brave: Gmail"."""
+        programa, titulo = lectura.donde()
+        if not programa and not titulo:
+            return t("actuar.donde_nada")
+        if not titulo or (programa and normalizar(titulo) == normalizar(programa)):
+            return programa
+        if not programa:
+            return titulo
+        return t("actuar.programa_titulo", programa=programa, titulo=titulo)
 
     def accion_donde(self, intencion, confirmado):
         programa, titulo = lectura.donde()
         if not programa and not titulo:
-            return Resultado(respuesta="No sé en qué ventana estás.")
+            return Resultado(respuesta=t("actuar.donde_nada"))
         if not titulo or (programa and normalizar(titulo) == normalizar(programa)):
-            return Resultado(respuesta=f"Estás en {programa}.")
+            return Resultado(respuesta=t("actuar.donde_programa", programa=programa))
         if not programa:
-            return Resultado(respuesta=f"Estás en la ventana {titulo}.")
-        return Resultado(respuesta=f"Estás en {programa}, ventana: {titulo}.")
+            return Resultado(respuesta=t("actuar.donde_titulo", titulo=titulo))
+        return Resultado(respuesta=t("actuar.donde_ambos", programa=programa, titulo=titulo))
 
     def accion_seleccion(self, intencion, confirmado):
         if self.simular:
             self.anotado.append(("seleccion", ""))
-            return Resultado(respuesta="En modo de prueba no leo la selección.")
+            return Resultado(respuesta=t("actuar.seleccion_prueba"))
         try:
             texto = lectura.seleccion()
         except lectura.EnConsola:
             return Resultado(error="En una consola no puedo leer lo marcado, porque Control más C "
                                    "corta el programa. Cópialo tú y di: lee lo copiado.")
         except OSError:
-            return Resultado(error="No pude leer lo marcado.")
+            return Resultado(error=t("actuar.seleccion_error"))
         if not texto or not texto.strip():
-            return Resultado(respuesta="No hay texto marcado.")
+            return Resultado(respuesta=t("actuar.sin_marcado"))
         return Resultado(respuesta=texto)
 
     def accion_bateria(self, intencion, confirmado):
@@ -310,14 +328,12 @@ class Acciones:
         return Resultado(respuesta=", ".join(partes) + ".")
 
     def accion_repite(self, intencion, confirmado):
-        return Resultado(respuesta=self.nucleo.voz.ultimo or "Todavía no he dicho nada.")
+        return Resultado(respuesta=self.nucleo.voz.ultimo or t("actuar.nada_dicho"))
 
     def accion_ayuda(self, intencion, confirmado):
-        tecla = TECLAS[self.config.get("teclado", "tecla")]
+        tecla = textos.tecla(self.config.get("teclado", "tecla"))
         ordenes = ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes if o.nivel < 4 and o.ayuda)
-        return Resultado(respuesta=(
-            f"Para hablarme, toca dos veces {tecla} y mantenlo apretado mientras hablas. "
-            f"Un toque me calla. Puedes decir: {ordenes}."))
+        return Resultado(respuesta=t("actuar.ayuda", tecla=tecla, ordenes=ordenes))
 
     # ---------------------------------------------------------- nivel 2
 
@@ -330,15 +346,15 @@ class Acciones:
 
     def accion_subir_volumen(self, intencion, confirmado):
         self._volumen(0xAF, "subir")
-        return Resultado(confirmacion="Volumen arriba.")
+        return Resultado(confirmacion=t("actuar.volumen_arriba"))
 
     def accion_bajar_volumen(self, intencion, confirmado):
         self._volumen(0xAE, "bajar")
-        return Resultado(confirmacion="Volumen abajo.")
+        return Resultado(confirmacion=t("actuar.volumen_abajo"))
 
     def accion_configuracion(self, intencion, confirmado):
         self._hacer("configuracion", "", self.nucleo.al_abrir_configuracion)
-        return Resultado(confirmacion="Abriendo la configuración.")
+        return Resultado(confirmacion=t("actuar.abriendo_config"))
 
     def accion_salir(self, intencion, confirmado):
         return Resultado(respuesta=self.nucleo.despedida(), salir=True)
@@ -386,10 +402,10 @@ class Acciones:
         nombre = intencion.parametro
         encontrado = self.buscar(nombre)
         if encontrado is None or encontrado[3] < UMBRAL_SUGERIR:
-            return Resultado(error=f"No encontré {nombre}.")
+            return Resultado(error=t("actuar.no_encontre", nombre=nombre))
         destino, bonito, tipo, puntaje = encontrado
         if puntaje < UMBRAL_ABRIR:
-            return Resultado(sugerencia=f"abre {bonito}")
+            return Resultado(sugerencia=f"{t('actuar.verbo_abrir')} {bonito}")
 
         if destino == "@configuracion":
             return self.accion_configuracion(intencion, confirmado)
@@ -398,7 +414,7 @@ class Acciones:
 
         es_carpeta = os.path.isdir(destino)
         if os.path.isabs(destino) and not os.path.exists(destino):
-            return Resultado(error=f"No encontré {bonito} en este equipo.")
+            return Resultado(error=t("actuar.no_en_equipo", nombre=bonito))
 
         if es_carpeta and not any(_ruta_dentro_de(destino, c) for c in self.carpetas_permitidas()):
             if any(_ruta_dentro_de(destino, c) for c in self.carpetas_personales()):
@@ -423,7 +439,7 @@ class Acciones:
                 self._guardar_config()
 
         self._hacer("abrir", destino, lambda: abrir_con_sistema(destino))
-        return Resultado(confirmacion=f"Abriendo {bonito}.")
+        return Resultado(confirmacion=t("actuar.abriendo", nombre=bonito))
 
     # ---------------------------------------------------------- nuevas en 0.2.3
 
@@ -626,17 +642,16 @@ class Acciones:
         if ahora - self._recomendacion_hora > 90:
             self._recomendacion = 0
         self._recomendacion_hora = ahora
-        tecla = TECLAS[self.config.get("teclado", "tecla")]
+        tecla = textos.tecla(self.config.get("teclado", "tecla"))
+        otra_vez = atajos.combinacion(self.config, "recomendaciones", tecla) or tecla
+        consola = atajos.combinacion(self.config, "consola", tecla) or t("actuar.di_consola")
+        tutorial = atajos.combinacion(self.config, "tutorial", tecla) or t("actuar.di_tutorial")
         paginas = [
-            f"Recomendaciones. Para hablarme, toca dos veces {tecla} y mantenlo apretado mientras hablas; "
-            f"un toque me calla. Atajos: " + "; ".join(atajos.describir(self.config, tecla)) +
-            f". Para escuchar más, aprieta otra vez {tecla} más R.",
-            "Órdenes: " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
-                                    if o.nivel < 4 and o.ayuda) + ".",
-            "Más ideas: pregúntame qué día cae una fecha, cuántos días faltan para navidad o cuándo es el "
-            "próximo feriado. Anota en la agenda diciendo recuérdame, y qué y cuándo. Pide una receta, un "
-            "chiste, o qué significa una palabra. Si no te entiendo, abre la consola con "
-            f"{tecla} más F12 y escribe la orden. Es lo último; si aprietas otra vez, empiezo de nuevo.",
+            t("actuar.recomendaciones_1", tecla=tecla, atajos="; ".join(atajos.describir(self.config, tecla)),
+              otra_vez=otra_vez, tutorial=tutorial),
+            t("actuar.ordenes") + " " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
+                                               if o.nivel < 4 and o.ayuda) + ".",
+            t("actuar.recomendaciones_3", consola=consola),
         ]
         texto = paginas[self._recomendacion % len(paginas)]
         self._recomendacion += 1
@@ -653,7 +668,11 @@ class Acciones:
 
     def accion_ayuda_contacto(self, intencion, confirmado):
         self._hacer("ayuda_contacto", "", self.nucleo.al_abrir_ayuda)
-        return Resultado(confirmacion="Abriendo ayuda y contacto.")
+        return Resultado(confirmacion=t("actuar.abriendo_ayuda"))
+
+    def accion_tutorial(self, intencion, confirmado):
+        self._hacer("tutorial", "", self.nucleo.al_abrir_tutorial)
+        return Resultado()
 
     # ---------------------------------------------------------- nivel 3
 

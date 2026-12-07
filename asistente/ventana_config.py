@@ -18,10 +18,11 @@ import wx
 
 from . import colores
 from . import configuracion as cfg
-from . import microfono
+from . import microfono, textos
 from .configuracion import ORDENES
 from .escuchar import listar_microfonos
 from .sonidos import AVISOS
+from .textos import t
 from .voz import elegir_voz, listar_voces_sapi
 
 log = logging.getLogger(__name__)
@@ -100,10 +101,10 @@ class VozAvanzada(wx.Dialog):
         probar = _agregar(s, wx.Button(panel, label="&Probar voz"))
         probar.Bind(wx.EVT_BUTTON, self._probar)
         botones = wx.StdDialogButtonSizer()
-        aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
+        aceptar = wx.Button(panel, wx.ID_OK, t("boton.aceptar"))
         aceptar.SetDefault()
         botones.AddButton(aceptar)
-        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, "Cancelar"))
+        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, t("boton.cancelar")))
         botones.Realize()
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
         panel.SetSizer(s)
@@ -145,10 +146,10 @@ class CombinacionesChasquidos(wx.Dialog):
         restablecer = _agregar(s, wx.Button(panel, label="&Restablecer los valores por defecto"))
         restablecer.Bind(wx.EVT_BUTTON, self._restablecer)
         botones = wx.StdDialogButtonSizer()
-        aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
+        aceptar = wx.Button(panel, wx.ID_OK, t("boton.aceptar"))
         aceptar.SetDefault()
         botones.AddButton(aceptar)
-        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, "Cancelar"))
+        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, t("boton.cancelar")))
         botones.Realize()
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
         panel.SetSizer(s)
@@ -188,10 +189,10 @@ class EditorLista(wx.Dialog):
         b_agregar.Bind(wx.EVT_BUTTON, self._al_agregar)
         b_quitar.Bind(wx.EVT_BUTTON, self._al_quitar)
         botones = wx.StdDialogButtonSizer()
-        aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
+        aceptar = wx.Button(panel, wx.ID_OK, t("boton.aceptar"))
         aceptar.SetDefault()
         botones.AddButton(aceptar)
-        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, "Cancelar"))
+        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, t("boton.cancelar")))
         botones.Realize()
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
         panel.SetSizer(s)
@@ -269,8 +270,8 @@ class ConfigTemporal:
 
 class VentanaConfiguracion(wx.Dialog):
     def __init__(self, padre, config, sonidos=None, voz=None, donaciones=None, agenda=None,
-                 al_desinstalar=None):
-        super().__init__(padre, title="Configuración del asistente de voz",
+                 al_desinstalar=None, nucleo=None, al_tutorial=None):
+        super().__init__(padre, title=t("config.titulo"),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.config = config
         self.sonidos = sonidos
@@ -278,6 +279,8 @@ class VentanaConfiguracion(wx.Dialog):
         self.donaciones = donaciones
         self.agenda = agenda
         self.al_desinstalar = al_desinstalar
+        self.nucleo = nucleo
+        self.al_tutorial = al_tutorial
         self._saludo = config.get("general", "saludo")
         self._despedidas = config.get("general", "despedidas")
         self._temporal = ConfigTemporal(config)  # cambios de las ventanas secundarias
@@ -296,13 +299,26 @@ class VentanaConfiguracion(wx.Dialog):
         s = wx.BoxSizer(wx.VERTICAL)
 
         # 1. Iniciar al encender.
-        self.iniciar = _agregar(s, wx.CheckBox(panel, label="&Iniciar el asistente al encender el computador"))
+        self.iniciar = _agregar(s, wx.CheckBox(panel, label=t("config.iniciar")))
         self.iniciar.SetValue(config.get("general", "iniciar_al_encender"))
+        if cfg.es_portable():
+            # Versión portable: no se escribe nada en el registro del computador prestado.
+            self.iniciar.SetValue(False)
+            self.iniciar.Disable()
+            _etiqueta(panel, s, t("config.portable_inicio"))
+
+        # Nuevo en 0.2.4: idioma y tutorial.
+        self.idioma = _choice(panel, s, t("config.idioma"), cfg.IDIOMAS)
+        _elegir(self.idioma, config.get("general", "idioma"))
+        self.no_mostrar_tutorial = _agregar(s, wx.CheckBox(panel, label=t("config.no_mostrar_tutorial")))
+        self.no_mostrar_tutorial.SetValue(not config.get("tutorial", "mostrar_al_iniciar"))
+        b = _agregar(s, wx.Button(panel, label=t("config.ver_tutorial")))
+        b.Bind(wx.EVT_BUTTON, self._ver_tutorial)
 
         # 2. Tecla para hablar.
-        self.tecla = _choice(panel, s, "&Tecla para hablar (doble toque y mantener):", cfg.TECLAS)
+        self.tecla = _choice(panel, s, t("config.tecla"), textos.opciones("teclas", cfg.TECLAS))
         _elegir(self.tecla, config.get("teclado", "tecla"))
-        self.doble = _choice(panel, s, "Velocidad del &doble toque:", cfg.DOBLE_TOQUE_TEXTO)
+        self.doble = _choice(panel, s, t("config.doble"), textos.opciones("doble", cfg.DOBLE_TOQUE_TEXTO))
         _elegir(self.doble, config.get("teclado", "doble_toque"))
 
         # 3. Micrófono.
@@ -315,12 +331,12 @@ class VentanaConfiguracion(wx.Dialog):
         if actual and actual not in mics:
             mics.append(actual)
         # Un botón de opción por micrófono, con un punto al lado que se ilumina al captar sonido.
-        _etiqueta(panel, s, "&Micrófono (el punto de al lado se ilumina cuando capta sonido):")
+        _etiqueta(panel, s, t("config.microfono"))
         self.mics = {}
         for i, nombre in enumerate([""] + mics):
             fila = wx.BoxSizer(wx.HORIZONTAL)
             punto = wx.StaticBitmap(panel, bitmap=_bitmap_punto("apagado"))
-            radio = wx.RadioButton(panel, label=nombre or TEXTO_MIC_PREDETERMINADO,
+            radio = wx.RadioButton(panel, label=nombre or t("config.mic_predeterminado"),
                                    style=wx.RB_GROUP if i == 0 else 0)
             radio.SetValue(nombre == actual)
             radio.Bind(wx.EVT_RADIOBUTTON, self._mic_cambiado)
@@ -332,79 +348,82 @@ class VentanaConfiguracion(wx.Dialog):
         if not any(r.GetValue() for r in self.mics.values()):
             self.mics[""].SetValue(True)
         self.aviso_hablado = _agregar(s, wx.CheckBox(
-            panel, label="Al ele&gir un micrófono, decirme si me escucha bien"))
+            panel, label=t("config.aviso_hablado")))
         self.aviso_hablado.SetValue(config.get("microfono", "aviso_hablado"))
         fila = wx.BoxSizer(wx.HORIZONTAL)
-        b = wx.Button(panel, label="Comprobar si me escuc&ha")
+        b = wx.Button(panel, label=t("config.comprobar"))
         b.Bind(wx.EVT_BUTTON, lambda e: self._prueba_hablada())
         fila.Add(b, 0, wx.RIGHT, 8)
-        b = wx.Button(panel, label="Probar: escucharme por los a&udífonos")
+        b = wx.Button(panel, label=t("config.escucharse"))
         b.Bind(wx.EVT_BUTTON, self._escucharse)
         fila.Add(b)
         s.Add(fila, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 8)
         self.tono = _agregar(s, wx.CheckBox(
-            panel, label="Avanzado: un tono suave que sube y baja con mi vo&z al comprobar"))
+            panel, label=t("config.tono")))
         self.tono.SetValue(config.get("microfono", "tono"))
 
         # 4. Voz.
-        self.motor = _choice(panel, s, "&Voz:", cfg.MOTORES)
+        self.motor = _choice(panel, s, t("config.voz"), textos.opciones("motores", cfg.MOTORES))
         _elegir(self.motor, config.get("voz", "motor"))
-        b = _agregar(s, wx.Button(panel, label="Opciones &avanzadas de voz..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.voz_avanzada")))
         b.Bind(wx.EVT_BUTTON, self._voz_avanzada)
 
         # 5. Sonidos de aviso.
-        self.banco = _choice(panel, s, "&Sonidos de aviso:", cfg.BANCOS)
+        self.banco = _choice(panel, s, t("config.sonidos"), textos.opciones("bancos", cfg.BANCOS))
         _elegir(self.banco, config.get("sonidos", "banco"))
-        b = _agregar(s, wx.Button(panel, label="&Probar sonidos"))
+        b = _agregar(s, wx.Button(panel, label=t("config.probar_sonidos")))
         b.Bind(wx.EVT_BUTTON, self._probar_sonidos)
-        b = _agregar(s, wx.Button(panel, label="Com&binaciones de chasquidos..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.combinaciones")))
         b.Bind(wx.EVT_BUTTON, self._combinaciones)
 
         # 6. IA por internet (preparado para más adelante). Desde 0.2.3, en su propia ventana,
         #    con la lista de servicios y la clave cifrada.
-        b = _agregar(s, wx.Button(panel, label="&Conexión con inteligencias artificiales (preparada)..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.ia")))
         b.Bind(wx.EVT_BUTTON, self._conexion_ia)
 
         # 7. Órdenes y nombres propios.
-        b = _agregar(s, wx.Button(panel, label="&Editar órdenes (se abre en el Bloc de notas)"))
+        b = _agregar(s, wx.Button(panel, label=t("config.editar_ordenes")))
         b.Bind(wx.EVT_BUTTON, self._editar_ordenes)
-        b = _agregar(s, wx.Button(panel, label="&Nombres propios de programas y carpetas..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.nombres")))
         b.Bind(wx.EVT_BUTTON, self._editar_nombres)
-        b = _agregar(s, wx.Button(panel, label="Ca&rpetas permitidas extra..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.carpetas")))
         b.Bind(wx.EVT_BUTTON, self._editar_carpetas)
 
         # 8. Forma de confirmar.
-        self.confirmar = _choice(panel, s, "&Forma de confirmar las órdenes:", cfg.CONFIRMACION)
+        self.confirmar = _choice(panel, s, t("config.confirmar"), textos.opciones("confirmacion", cfg.CONFIRMACION))
         _elegir(self.confirmar, config.get("ordenes", "confirmacion"))
 
         # 9. Colores de las ventanas (se aplican al volver a abrir la ventana).
-        self.colores = _choice(panel, s, "C&olores de las ventanas:", cfg.COLORES)
+        self.colores = _choice(panel, s, t("config.colores"), textos.opciones("colores", cfg.COLORES))
         _elegir(self.colores, config.get("general", "colores"))
 
         # 10. Perfil: personal o compartido, y nombre.
-        b = _agregar(s, wx.Button(panel, label="&Quién usa este computador y cómo tratarte (perfil)..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.perfil")))
         b.Bind(wx.EVT_BUTTON, self._perfil)
 
         # 11. Donaciones, código de agradecimiento y registro voluntario.
-        b = _agregar(s, wx.Button(panel, label="Donaciones &y registro voluntario..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.donaciones")))
         b.Bind(wx.EVT_BUTTON, self._donaciones)
 
         # Nuevo en 0.2.3: atajos, calendario y agenda, diccionario, y ayuda y contacto (F1).
-        b = _agregar(s, wx.Button(panel, label="Ata&jos de teclado..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.atajos")))
         b.Bind(wx.EVT_BUTTON, self._editar_atajos)
-        b = _agregar(s, wx.Button(panel, label="Ca&lendario y agenda..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.calendario")))
         b.Bind(wx.EVT_BUTTON, self._calendario_agenda)
-        b = _agregar(s, wx.Button(panel, label="Diccionario (&Wikcionario)..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.diccionario")))
         b.Bind(wx.EVT_BUTTON, self._diccionario_ventana)
-        b = _agregar(s, wx.Button(panel, label="Ayuda y contacto (F1)..."))
+        b = _agregar(s, wx.Button(panel, label=t("config.ayuda")))
         b.Bind(wx.EVT_BUTTON, self._ayuda_contacto)
+        # Nuevo en 0.2.4: desinstalar directo (la misma función que en Ayuda y contacto).
+        b = _agregar(s, wx.Button(panel, label=t("config.desinstalar")))
+        b.Bind(wx.EVT_BUTTON, self._desinstalar)
         self.Bind(wx.EVT_CHAR_HOOK, self._tecla)
 
         botones = wx.StdDialogButtonSizer()
-        aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
+        aceptar = wx.Button(panel, wx.ID_OK, t("boton.aceptar"))
         aceptar.SetDefault()
         botones.AddButton(aceptar)
-        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, "Cancelar"))
+        botones.AddButton(wx.Button(panel, wx.ID_CANCEL, t("boton.cancelar")))
         botones.Realize()
         s.Add(botones, 0, wx.ALL | wx.ALIGN_RIGHT, 8)
 
@@ -637,13 +656,40 @@ class VentanaConfiguracion(wx.Dialog):
     def _ayuda_contacto(self, evento):
         from .ventanas_herramientas import AyudaContacto
 
-        def desinstalar():
-            self.EndModal(wx.ID_CANCEL)
+        def desinstalar(mensaje=None):
+            if self.IsModal():
+                self.EndModal(wx.ID_CANCEL)
             if self.al_desinstalar:
-                self.al_desinstalar()
+                self.al_desinstalar(mensaje)
 
-        with AyudaContacto(self, self.config, self.donaciones, al_desinstalar=desinstalar) as d:
+        with AyudaContacto(self, self.config, self.donaciones, al_desinstalar=desinstalar,
+                           nucleo=self.nucleo, al_tutorial=self._ver_tutorial_desde_ayuda) as d:
             d.ShowModal()
+
+    def _ver_tutorial_desde_ayuda(self):
+        self._ver_tutorial(None)
+
+    def _ver_tutorial(self, evento):
+        """Abre el tutorial. La casilla "No volver a mostrar" de esta ventana manda: se
+        guarda al aceptar la configuración."""
+        from .ventanas_herramientas import Tutorial
+
+        self._temporal.set("tutorial", "mostrar_al_iniciar", not self.no_mostrar_tutorial.GetValue())
+        with Tutorial(self, self._temporal, self.nucleo, guardar=False) as d:
+            d.leer_en_voz_alta()
+            d.ShowModal()
+            self.no_mostrar_tutorial.SetValue(d.no_mostrar.GetValue())
+
+    def _desinstalar(self, evento):
+        from .ventanas_herramientas import desinstalar
+
+        def seguir(mensaje=None):
+            if self.IsModal():
+                self.EndModal(wx.ID_CANCEL)
+            if self.al_desinstalar:
+                self.al_desinstalar(mensaje)
+
+        desinstalar(self, self.config, self.nucleo, seguir)
 
     def _donaciones(self, evento):
         from .donaciones import Donaciones
@@ -655,7 +701,8 @@ class VentanaConfiguracion(wx.Dialog):
     # -------------------------------------------------------- guardar
 
     def guardar_en(self, config):
-        config.set("general", "iniciar_al_encender", self.iniciar.GetValue())
+        config.set("general", "iniciar_al_encender", self.iniciar.GetValue() and not cfg.es_portable())
+        config.set("general", "idioma", _valor(self.idioma))
         config.set("teclado", "tecla", _valor(self.tecla))
         config.set("teclado", "doble_toque", _valor(self.doble))
         config.set("microfono", "nombre", self.mic_elegido())
@@ -673,6 +720,7 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("general", "saludo", self._saludo)
         config.set("general", "despedidas", self._despedidas)
         self._temporal.aplicar(config)  # IA, atajos, calendario y agenda, diccionario
+        config.set("tutorial", "mostrar_al_iniciar", not self.no_mostrar_tutorial.GetValue())
         config.set("carpetas", "extra", self._carpetas)
         for aviso, cantidad in self._chasquidos.items():
             config.set("sonidos", f"chasquidos_{aviso}", cantidad)

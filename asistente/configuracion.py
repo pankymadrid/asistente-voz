@@ -32,6 +32,32 @@ ORDENES = PROYECTO / "ordenes.ini"
 DLL_NVDA = PROYECTO / "lib" / "nvdaControllerClient.dll"
 ARCHIVO_PROYECTO = PROYECTO / "proyecto.ini"
 
+# Nuevo en 0.2.4: idioma del asistente. Cada idioma tiene su modelo de Vosk y su
+# archivo de órdenes; los textos de las ventanas van en textos_es.ini y textos_en.ini.
+IDIOMAS = {"es": "Español", "en": "English"}
+MODELOS = {"es": "vosk-model-small-es-0.42", "en": "vosk-model-small-en-us-0.15"}
+ARCHIVOS_ORDENES = {"es": "ordenes.ini", "en": "ordenes_en.ini"}
+
+
+def modelo_para(idioma):
+    """Carpeta del modelo de voz del idioma; si no está, la del español."""
+    ruta = PROYECTO / "modelos" / MODELOS.get(idioma, MODELOS["es"])
+    return ruta if ruta.exists() else PROYECTO / "modelos" / MODELOS["es"]
+
+
+def ordenes_para(idioma):
+    """Archivo de órdenes del idioma; si no está, el del español."""
+    ruta = PROYECTO / ARCHIVOS_ORDENES.get(idioma, "ordenes.ini")
+    return ruta if ruta.exists() else PROYECTO / "ordenes.ini"
+
+
+def es_portable():
+    """Versión portable (pendrive): hay un archivo portable.ini junto al programa.
+
+    En ese modo los datos van en la carpeta "datos" junto al programa y no se
+    escribe nada en el computador (ni en %APPDATA% ni en el registro)."""
+    return (PROYECTO / "portable.ini").exists()
+
 
 def enlace(nombre):
     """Dirección web guardada en proyecto.ini (sección [enlaces]), o "" si no hay.
@@ -52,6 +78,8 @@ def carpeta_datos():
     """Carpeta donde se guardan la configuración, el registro y los sonidos."""
     if os.environ.get("ASISTENTE_DATOS"):
         return Path(os.environ["ASISTENTE_DATOS"])
+    if es_portable():
+        return PROYECTO / "datos"
     if sys.platform == "win32":
         return Path(os.environ.get("APPDATA", Path.home())) / "AsistenteVoz"
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "asistente-voz"
@@ -177,6 +205,9 @@ ESQUEMA = {
     ("calendario", "direccion"): ("texto", "", None),
     ("agenda", "aviso_minutos"): ("opcion", "0", AVISO_AGENDA),
     ("diccionario", "instalacion"): ("opcion", "liviana", INSTALACION),
+    # Nuevo en 0.2.4 (version-0.2.4.md).
+    ("general", "idioma"): ("opcion", "es", IDIOMAS),
+    ("tutorial", "mostrar_al_iniciar"): ("bool", True, None),
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")

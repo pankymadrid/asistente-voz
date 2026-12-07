@@ -13,9 +13,11 @@ import wx.adv
 
 import time
 
-from . import NOMBRE, VERSION, atajos, inicio_automatico, lectores
+from . import NOMBRE, VERSION, atajos, inicio_automatico, lectores, textos, tutorial
+from . import configuracion as cfg
 from . import ventanas_herramientas as herramientas
 from .configuracion import DOBLE_TOQUE, carpeta_datos
+from .textos import t
 from .donaciones import Donaciones
 from .teclado import VK_TECLAS, Detector, crear_gancho
 from .ventana_config import VentanaConfiguracion
@@ -28,6 +30,8 @@ ID_AYUDA = wx.NewIdRef()
 ID_SALIR = wx.NewIdRef()
 ID_CONSOLA = wx.NewIdRef()
 ID_CONTACTO = wx.NewIdRef()
+ID_TUTORIAL = wx.NewIdRef()
+ESPERA_SALUDO_MS = 60000  # el tutorial al iniciar espera el saludo hasta un minuto
 
 
 def crear_icono():
@@ -78,23 +82,28 @@ class IconoBandeja(wx.adv.TaskBarIcon):
         self.Bind(wx.EVT_MENU, lambda e: app.nucleo.enviar("tecla", "cerrar"), id=ID_SALIR)
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_consola(), id=ID_CONSOLA)
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_ayuda(), id=ID_CONTACTO)
+        self.Bind(wx.EVT_MENU, lambda e: app.abrir_tutorial(), id=ID_TUTORIAL)
 
     def CreatePopupMenu(self):
         menu = wx.Menu()
-        menu.Append(ID_CONFIG, "&Configuración...")
-        menu.Append(ID_AYUDA, "&Qué puedo decir")
-        menu.Append(ID_CONSOLA, "C&onsola para escribir órdenes...")
-        menu.Append(ID_CONTACTO, "&Ayuda y contacto...")
+        menu.Append(ID_CONFIG, t("bandeja.configuracion"))
+        menu.Append(ID_AYUDA, t("bandeja.que_decir"))
+        menu.Append(ID_TUTORIAL, t("bandeja.tutorial"))
+        menu.Append(ID_CONSOLA, t("bandeja.consola"))
+        menu.Append(ID_CONTACTO, t("bandeja.ayuda"))
         menu.AppendSeparator()
-        menu.Append(ID_SALIR, "&Salir del asistente")
+        menu.Append(ID_SALIR, t("bandeja.salir"))
         return menu
 
 
 class AppAsistente(wx.App):
-    def __init__(self, nucleo):
+    def __init__(self, nucleo, tutorial=False, primera_vez_portable=False):
         self.nucleo = nucleo
+        self.tutorial_pedido = tutorial              # --tutorial: lo abre el instalador al terminar
+        self.primera_vez_portable = primera_vez_portable
         self._ventana = None
         self._consola = None
+        self._tutorial = None
         self._preguntando_cerrar = False
         self._sesion_terminada = False
         super().__init__(redirect=False)
@@ -108,6 +117,7 @@ class AppAsistente(wx.App):
         n.al_abrir_consola = lambda: wx.CallAfter(self.abrir_consola)
         n.al_abrir_ayuda = lambda: wx.CallAfter(self.abrir_ayuda)
         n.al_preguntar_cerrar = lambda: wx.CallAfter(self.preguntar_cerrar)
+        n.al_abrir_tutorial = lambda: wx.CallAfter(self.abrir_tutorial)
         n.detector = Detector(VK_TECLAS[n.config.get("teclado", "tecla")],
                               DOBLE_TOQUE[n.config.get("teclado", "doble_toque")])
         n.detector.atajos = atajos.mapa(n.config)
@@ -116,12 +126,13 @@ class AppAsistente(wx.App):
         self.Bind(wx.EVT_QUERY_END_SESSION, self._fin_de_sesion)
         self.Bind(wx.EVT_END_SESSION, self._fin_de_sesion)
         try:
-            herramientas.migrar_clave_ia(n.config)  # la clave sin cifrar de versiones anteriores
+            if not cfg.es_portable():  # portable: nada en el llavero del computador
+                herramientas.migrar_clave_ia(n.config)  # la clave sin cifrar de versiones anteriores
         except Exception:
             log.exception("No se pudo migrar la clave de la IA")
         self.revisar_instalacion()
         if not self.gancho.iniciar():
-            n.enviar("decir", "Atención: no pude activar la tecla para hablar.")
+            n.enviar("decir", t("bandeja.sin_tecla"))
         self.donaciones = Donaciones(n.config)
         primera_vez = not n.config.get("perfil", "tipo_equipo")
         n.iniciar()
@@ -144,16 +155,61 @@ class AppAsistente(wx.App):
             info = self.donaciones.revisar_codigo_instalador()
             if info:
                 n.enviar("decir", "Gracias por tu apoyo. Tu código de agradecimiento quedó guardado.")
+            if self.primera_vez_portable:
+                self.elegir_idioma()  # pendrive: primero el idioma, hablando en los dos
             if primera_vez:
                 self.ofrecer_lector()  # Linux sin lector de pantalla: ofrecer Orca
                 self.primer_inicio()
-                return  # el primer día no se piden donaciones
-            que = self.donaciones.que_mostrar()
-            if que:
-                self.donaciones.mostrado(que)
-                self._modal(VentanaDonacion(self.marco, self.donaciones, que))
+            else:
+                que = self.donaciones.que_mostrar()  # el primer día no se piden donaciones
+                if que:
+                    self.donaciones.mostrado(que)
+                    self._modal(VentanaDonacion(self.marco, self.donaciones, que))
         except Exception:
             log.exception("Error en la bienvenida")
+        self.tutorial_al_iniciar()
+
+    # ------------------------------------------------------ versión 0.2.4: idioma y tutorial
+
+    def elegir_idioma(self):
+        """Primer inicio de la versión portable: Español (1) o English (2)."""
+        n = self.nucleo
+        dialogo = herramientas.ElegirIdioma(self.marco, n.config.get("general", "idioma"))
+        n.enviar("decir", herramientas.PREGUNTA_IDIOMA)
+        self._modal(dialogo)
+        idioma = dialogo.idioma
+        n.config.set("general", "idioma", idioma)
+        n.config.guardar()
+        if idioma != textos.actual():
+            n.cambiar_idioma(idioma)
+
+    def tutorial_al_iniciar(self, esperado=0):
+        """Cada vez que arranca (salvo que se marcó "No volver a mostrar"), o si el instalador
+        lo pidió: abre el tutorial después del saludo, para no taparlo."""
+        n = self.nucleo
+        if not tutorial.debe_mostrar_al_iniciar(n.config, self.tutorial_pedido):
+            return
+        if not n.saludo_dicho.is_set() and esperado < ESPERA_SALUDO_MS:
+            wx.CallLater(500, self.tutorial_al_iniciar, esperado + 500)
+            return
+        self.tutorial_pedido = False
+        wx.CallLater(1500, self.abrir_tutorial)  # que alcance a decir el saludo
+
+    def abrir_tutorial(self):
+        if self._tutorial is not None:
+            traer_al_frente(self._tutorial)
+            return
+        n = self.nucleo
+        padre = self._ventana or self.marco
+        self._tutorial = herramientas.Tutorial(padre, n.config, n)
+        try:
+            wx.CallAfter(traer_al_frente, self._tutorial)
+            wx.CallAfter(self._tutorial.cuadros[0].SetFocus)
+            self._tutorial.leer_en_voz_alta()
+            self._tutorial.ShowModal()
+        finally:
+            self._tutorial.Destroy()
+            self._tutorial = None
 
     def ofrecer_lector(self):
         """Primer inicio en Linux sin lector de pantalla: ofrecer activar Orca, antes de
@@ -190,8 +246,10 @@ class AppAsistente(wx.App):
             traer_al_frente(self._ventana)
             return
         n = self.nucleo
+        idioma_antes = n.config.get("general", "idioma")
         self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones,
-                                             agenda=n.agenda, al_desinstalar=self.salir_para_desinstalar)
+                                             agenda=n.agenda, al_desinstalar=self.salir_para_desinstalar,
+                                             nucleo=n, al_tutorial=self.abrir_tutorial)
         try:
             # Cuando la ventana ya esté visible, ponerla adelante y el foco en la primera opción.
             wx.CallAfter(traer_al_frente, self._ventana)
@@ -200,8 +258,10 @@ class AppAsistente(wx.App):
             if self._ventana.ShowModal() == wx.ID_OK:
                 self._ventana.guardar_en(n.config)
                 n.config.guardar()
+                if n.config.get("general", "idioma") != idioma_antes:
+                    n.cambiar_idioma(n.config.get("general", "idioma"))
                 self.aplicar_configuracion()
-                n.enviar("decir", "Configuración guardada.")
+                n.enviar("decir", t("bandeja.guardada"))
         finally:
             self._ventana.Destroy()
             self._ventana = None
@@ -212,11 +272,13 @@ class AppAsistente(wx.App):
         n.detector.doble_ms = DOBLE_TOQUE[n.config.get("teclado", "doble_toque")]
         n.detector.atajos = atajos.mapa(n.config)
         n.voz.aplicar_config()
+        if cfg.es_portable():
+            return  # portable: nada en el registro del computador
         try:
             inicio_automatico.aplicar(n.config.get("general", "iniciar_al_encender"))
         except OSError:
             log.exception("No se pudo cambiar el inicio automático")
-            n.enviar("decir", "No pude cambiar el inicio automático.")
+            n.enviar("decir", t("bandeja.sin_inicio"))
 
     # ------------------------------------------------------ versión 0.2.3
 
@@ -258,7 +320,8 @@ class AppAsistente(wx.App):
     def abrir_ayuda(self):
         n = self.nucleo
         dialogo = herramientas.AyudaContacto(self._ventana or self.marco, n.config, self.donaciones,
-                                             al_desinstalar=self.salir_para_desinstalar)
+                                             al_desinstalar=self.salir_para_desinstalar, nucleo=n,
+                                             al_tutorial=self.abrir_tutorial)
         self._modal(dialogo)
 
     def preguntar_cerrar(self):
@@ -272,9 +335,11 @@ class AppAsistente(wx.App):
         finally:
             self._preguntando_cerrar = False
 
-    def salir_para_desinstalar(self):
+    def salir_para_desinstalar(self, mensaje=None):
         """El desinstalador pide que el asistente esté cerrado."""
-        self.nucleo.enviar("decir", "Cierro el asistente para que se pueda desinstalar.")
+        if self._ventana is not None and self._ventana.IsModal():
+            self._ventana.EndModal(wx.ID_CANCEL)
+        self.nucleo.enviar("decir", mensaje or t("desinstalar.cierro"))
         wx.CallLater(1500, self.salir)
 
     def _fin_de_sesion(self, evento):
