@@ -149,10 +149,12 @@ class PruebaDonaciones(unittest.TestCase):
 
 class PruebaPerfilYPermisos(unittest.TestCase):
     def test_saludo_con_nombre_solo_si_es_personal(self):
-        n = nuevo_nucleo({("perfil", "tipo_equipo"): "personal", ("perfil", "nombre"): "Punky"})
+        n = nuevo_nucleo({("perfil", "tipo_equipo"): "personal", ("perfil", "nombre"): "Punky",
+                          ("general", "saludo"): False})  # sin el saludo de la 0.2.3
         n.manejar("listo")
         self.assertEqual(n.voz.dichos[-1], "Asistente listo, Punky.")
-        n = nuevo_nucleo({("perfil", "tipo_equipo"): "compartido", ("perfil", "nombre"): "Punky"})
+        n = nuevo_nucleo({("perfil", "tipo_equipo"): "compartido", ("perfil", "nombre"): "Punky",
+                          ("general", "saludo"): False})
         n.manejar("listo")
         self.assertEqual(n.voz.dichos[-1], "Asistente listo.")
 
@@ -318,7 +320,9 @@ class PruebaLinux(unittest.TestCase):
 
         self.assertEqual(traducir("Control_R", 105), 0xA3)
         self.assertEqual(traducir("Return", 36), 0x0D)
-        self.assertEqual(traducir("c", 54), OTRA_TECLA + 54)
+        # Desde 0.2.3 las letras tienen su código (sirven para los atajos); siguen siendo "otra tecla".
+        self.assertEqual(traducir("c", 54), ord("C"))
+        self.assertEqual(traducir("semicolon", 47), OTRA_TECLA + 47)
 
 
 if __name__ == "__main__":

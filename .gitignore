@@ -9,3 +9,17 @@ claves-privadas/
 construccion/
 dist/
 *.spec.bak
+
+# Diccionario sin internet y su volcado (son grandes; cada persona los arma en su equipo)
+diccionario/
+*.sqlite
+*.bz2
+# Archivos grandes que GitHub no acepta (más de 100 MB) y modelos de voz
+*.zip
+*.exe
+*.deb
+# Datos personales de prueba
+config.ini
+agenda.json
+# Tiene el correo personal: se queda solo en este equipo (version-0.2.3.md)
+version-0.2.3.md

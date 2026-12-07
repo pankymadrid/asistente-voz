@@ -53,6 +53,7 @@ class Orden:
     importante: bool = False
     internet: bool = False
     ayuda: str = ""
+    detector: bool = False  # además de sus frases, la reconoce un detector (ver DETECTORES)
     normalizadas: list = field(default_factory=list)
 
 
@@ -99,7 +100,7 @@ class Entendedor:
         cp = configparser.ConfigParser(delimiters=("=",), interpolation=None)
         cp.optionxform = str
         try:
-            cp.read(self.archivo, encoding="utf-8")
+            cp.read(self.archivo, encoding="utf-8-sig")  # -sig: también si el Bloc de notas puso BOM
         except configparser.Error:
             log.exception("ordenes.ini tiene un error; sigo con las órdenes anteriores")
             return
@@ -122,6 +123,7 @@ class Entendedor:
                 importante=_si(s.get("importante", "no")),
                 internet=_si(s.get("internet", "no")),
                 ayuda=s.get("ayuda", frases[0] if frases else seccion).strip(),
+                detector=_si(s.get("detector", "no")),
                 normalizadas=[normalizar(f) for f in frases],
             ))
         self.ordenes = ordenes
@@ -164,6 +166,18 @@ class Entendedor:
             if dato:
                 return Intencion(o, dato, texto)
 
+        # 2b. Preguntas libres que reconoce un detector: fechas, cuentas y agenda
+        #     (versión 0.2.3). Van antes del paso 3 para que "qué día es mañana"
+        #     no se confunda con "qué día es".
+        for o in self.ordenes:
+            if o.detector:
+                detector = DETECTORES.get(o.accion)
+                try:
+                    if detector is not None and detector(texto):
+                        return Intencion(o, "", texto)
+                except Exception:
+                    log.exception("Error en el detector de %s", o.accion)
+
         # 3. Contiene todas las palabras de alguna frase.
         mejor = None
         for o in self.ordenes:
@@ -197,6 +211,32 @@ class Entendedor:
             if p > puntaje:
                 mejor, puntaje = cand, p
         return mejor if puntaje >= UMBRAL_SUGERENCIA else None
+
+
+def _es_fecha(texto):
+    from . import fechas
+
+    return fechas.responder(texto) is not None
+
+
+def _es_cuenta(texto):
+    from . import calculadora
+
+    try:
+        return calculadora.calcular(texto) is not None
+    except calculadora.DivisionPorCero:
+        return True
+
+
+def _es_consulta_agenda(texto):
+    n = normalizar(texto)
+    return n.startswith(("que tengo", "tengo algo", "que hay en mi agenda", "que hay en la agenda",
+                         "lee mi agenda", "lee la agenda", "mi agenda de", "agenda de",
+                         "que eventos tengo", "que recordatorios tengo"))
+
+
+# acción de la orden -> función que dice si el texto es para esa orden.
+DETECTORES = {"fecha": _es_fecha, "calcular": _es_cuenta, "agenda_consulta": _es_consulta_agenda}
 
 
 def _quitar_palabras(texto, cuantas):

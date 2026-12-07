@@ -14,7 +14,7 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 PROYECTO = Path(SPECPATH).parent
 ICONO = str(PROYECTO / "empaquetar" / "asistente.ico")
@@ -24,7 +24,9 @@ a = Analysis(
     [str(PROYECTO / "iniciar.pyw"), str(PROYECTO / "empaquetar" / "modo_texto.py")],
     pathex=[str(PROYECTO)],
     binaries=collect_dynamic_libs("vosk"),
-    hiddenimports=["win32timezone"],
+    # dateparser (0.2.3) carga sus idiomas y zonas horarias al usarse: hay que incluirlos.
+    datas=collect_data_files("dateparser") + collect_data_files("tzdata"),
+    hiddenimports=["win32timezone", "win32cred", *collect_submodules("dateparser"), "tzlocal", "regex"],
     excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib"],
     noarchive=False,
 )

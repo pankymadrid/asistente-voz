@@ -154,6 +154,49 @@ def generar_chasquidos(carpeta=CARPETA_CHASQUIDOS):
         _guardar_wav(carpeta / f"chasquido-{cantidad}.wav", chasquidos(cantidad))
 
 
+# ----------------------------------------------------------- canto provisorio
+
+CARPETA_CANTO = PROYECTO / "sonidos" / "canto"
+# Melodías originales y cortas, solo para marcar el lugar hasta que Panky grabe
+# los fragmentos de verdad (ver sonidos/canto/LEEME.md). (frecuencia, ms); 0 = silencio.
+MELODIAS_CANTO = {
+    # canto-3: frase lenta, con vibrato, "de cantante romántico".
+    "canto-3.wav": [(196, 380), (247, 380), (294, 600), (0, 120), (330, 380), (294, 380),
+                    (247, 760), (0, 160), (220, 380), (247, 380), (196, 1100)],
+    # canto-4: frase saltarina y rápida.
+    "canto-4.wav": [(392, 180), (392, 180), (440, 180), (392, 180), (523, 360), (0, 90),
+                    (494, 360), (0, 90), (392, 180), (392, 180), (440, 180), (392, 180),
+                    (587, 360), (0, 90), (523, 600)],
+}
+
+
+def _melodia(notas, vibrato=0.0):
+    muestras = []
+    fase = 0.0
+    for frecuencia, ms in notas:
+        n = int(FRECUENCIA_MUESTREO * ms / 1000)
+        borde = max(1, int(FRECUENCIA_MUESTREO * 0.02))
+        for i in range(n):
+            if frecuencia == 0:
+                muestras.append(0.0)
+                continue
+            t = i / FRECUENCIA_MUESTREO
+            f = frecuencia * (1 + vibrato * math.sin(2 * math.pi * 5.5 * t))
+            fase += 2 * math.pi * f / FRECUENCIA_MUESTREO
+            valor = math.sin(fase) + 0.35 * math.sin(2 * fase) + 0.15 * math.sin(3 * fase)
+            envolvente = min(1.0, i / borde, (n - 1 - i) / borde)
+            muestras.append(valor / 1.5 * envolvente * 0.45)
+    return muestras
+
+
+def generar_canto(carpeta=CARPETA_CANTO):
+    """Crea canto-3.wav y canto-4.wav provisorios, si no existen (no pisa grabaciones)."""
+    for nombre, notas in MELODIAS_CANTO.items():
+        ruta = carpeta / nombre
+        if not ruta.exists():
+            _guardar_wav(ruta, _melodia(notas, vibrato=0.012 if nombre == "canto-3.wav" else 0.0))
+
+
 # -------------------------------------------------------------------- tocar
 
 class Sonidos:
@@ -165,6 +208,10 @@ class Sonidos:
     def preparar(self):
         if not all((self.carpeta_chasquidos / f"chasquido-{n}.wav").exists() for n in (1, 2, 3)):
             generar_chasquidos(self.carpeta_chasquidos)
+        try:
+            generar_canto()
+        except OSError:
+            log.warning("No se pudieron crear los audios provisorios del canto")
         version = self.carpeta / "version.txt"
         try:
             if version.read_text(encoding="utf-8").strip() == str(VERSION_SONIDOS):
@@ -195,6 +242,13 @@ class Sonidos:
     def tocar_chasquidos(self, cantidad):
         if cantidad:
             self._tocar_archivo(self.archivo_chasquidos(cantidad))
+
+    def tocar_archivo(self, ruta):
+        """Toca un archivo .wav cualquiera (por ejemplo, el canto), sin esperar."""
+        if ruta is not None and ruta.exists():
+            self._tocar_archivo(ruta)
+        else:
+            log.warning("No existe el audio %s", ruta)
 
     def _tocar_archivo(self, ruta):
         if ruta is None:

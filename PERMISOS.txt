@@ -24,8 +24,14 @@ todo después, en la configuración.
 6. Subir y bajar el volumen, leer el portapapeles, el título de la ventana y
    el estado de la batería, cuando se lo pides.
 
-7. Conectarse a internet solo para las órdenes que lo necesitan. Hoy ninguna
-   orden usa internet. Los botones "Donar" abren la página en tu navegador.
+7. Conectarse a internet solo para las órdenes que lo necesitan. Hoy solo
+   "qué significa [palabra]", que envía la palabra a Wikcionario (con la
+   instalación completa y el diccionario descargado, ni eso). Los botones
+   "Donar" abren la página en tu navegador.
+
+   Además, desde la versión 0.2.3: guardar tu agenda solo en tu computador y
+   avisarte de tus eventos; y guardar cifradas, en el llavero del sistema, las
+   claves de inteligencia artificial que escribas (hoy no se conecta a ninguna).
 
 8. Iniciarse al encender el computador, solo si lo activas en la configuración.
 

@@ -313,7 +313,7 @@ class PruebaNucleo(unittest.TestCase):
         self.assertIn("delicada", n.voz.dichos[-1])
 
     def test_salir(self):
-        n = nuevo_nucleo()
+        n = nuevo_nucleo({("general", "despedidas"): False})  # sin las despedidas de la 0.2.3
         n.procesar_texto("salir")
         self.assertEqual(n.voz.dichos[-1], "Hasta luego.")
         self.assertTrue(n.terminado.is_set())
@@ -467,8 +467,11 @@ class PruebaVentana(unittest.TestCase):
         etiquetas = [h.GetLabel() for h in v.panel.GetChildren()]
         textos = " / ".join(etiquetas)
         orden = ["Iniciar", "Tecla para hablar", "Micrófono", "Voz:", "Sonidos de aviso",
-                 "Conectar una IA", "Editar órdenes", "Forma de confirmar", "Colores",
-                 "Quién usa este computador", "Donaciones y registro"]
+                 # Desde 0.2.3 la IA tiene su propia ventana, con la lista de servicios.
+                 "inteligencias artificiales", "Editar órdenes", "Forma de confirmar", "Colores",
+                 "Quién usa este computador", "Donaciones y registro",
+                 # Nuevos en 0.2.3.
+                 "Atajos de teclado", "Calendario y agenda", "Diccionario", "Ayuda y contacto"]
         posiciones = [textos.replace("&", "").find(t) for t in orden]
         self.assertTrue(all(p >= 0 for p in posiciones), posiciones)
         self.assertEqual(posiciones, sorted(posiciones))

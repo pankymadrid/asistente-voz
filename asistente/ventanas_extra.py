@@ -76,7 +76,7 @@ def abrir_documento(ruta):
 class Perfil(wx.Dialog):
     """Personal o compartido, y nombre opcional. Sirve para el primer inicio y la configuración."""
 
-    def __init__(self, padre, config, primera_vez=False):
+    def __init__(self, padre, config, primera_vez=False, saludo=None, despedidas=None):
         titulo = "Bienvenida al asistente de voz" if primera_vez else "Tu perfil"
         super().__init__(padre, title=titulo)
         self.config = config
@@ -96,6 +96,12 @@ class Perfil(wx.Dialog):
         self.nombre = _agregar(s, wx.TextCtrl(panel, value=config.get("perfil", "nombre")))
         _texto(panel, s, "Se guarda solo en este computador, en tu carpeta de usuario. "
                          "Nunca se envía a internet.")
+        # Nuevo en 0.2.3: saludo al iniciar y frase de despedida al cerrar o apagar.
+        self.saludo = _agregar(s, wx.CheckBox(panel, label="&Saludarme al iniciar"))
+        self.saludo.SetValue(config.get("general", "saludo") if saludo is None else saludo)
+        self.despedidas = _agregar(s, wx.CheckBox(
+            panel, label="&Despedirse con una frase al azar al cerrar el asistente o apagar el equipo"))
+        self.despedidas.SetValue(config.get("general", "despedidas") if despedidas is None else despedidas)
         if not primera_vez:
             borrar = _agregar(s, wx.Button(panel, label="&Borrar mi nombre"))
             borrar.Bind(wx.EVT_BUTTON, lambda e: (self.nombre.SetValue(""), self.nombre.SetFocus()))
@@ -114,6 +120,8 @@ class Perfil(wx.Dialog):
         self.etiqueta_nombre.Enable(personal)
 
     def guardar_en(self, config):
+        config.set("general", "saludo", self.saludo.GetValue())
+        config.set("general", "despedidas", self.despedidas.GetValue())
         if self.personal.GetValue():
             config.set("perfil", "tipo_equipo", "personal")
             config.set("perfil", "nombre", self.nombre.GetValue().strip())

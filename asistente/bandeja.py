@@ -11,8 +11,11 @@ import sys
 import wx
 import wx.adv
 
-from . import NOMBRE, VERSION, inicio_automatico, lectores
-from .configuracion import DOBLE_TOQUE
+import time
+
+from . import NOMBRE, VERSION, atajos, inicio_automatico, lectores
+from . import ventanas_herramientas as herramientas
+from .configuracion import DOBLE_TOQUE, carpeta_datos
 from .donaciones import Donaciones
 from .teclado import VK_TECLAS, Detector, crear_gancho
 from .ventana_config import VentanaConfiguracion
@@ -23,6 +26,8 @@ log = logging.getLogger(__name__)
 ID_CONFIG = wx.NewIdRef()
 ID_AYUDA = wx.NewIdRef()
 ID_SALIR = wx.NewIdRef()
+ID_CONSOLA = wx.NewIdRef()
+ID_CONTACTO = wx.NewIdRef()
 
 
 def crear_icono():
@@ -71,11 +76,15 @@ class IconoBandeja(wx.adv.TaskBarIcon):
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_configuracion(), id=ID_CONFIG)
         self.Bind(wx.EVT_MENU, lambda e: app.nucleo.enviar("texto", "ayuda"), id=ID_AYUDA)
         self.Bind(wx.EVT_MENU, lambda e: app.nucleo.enviar("tecla", "cerrar"), id=ID_SALIR)
+        self.Bind(wx.EVT_MENU, lambda e: app.abrir_consola(), id=ID_CONSOLA)
+        self.Bind(wx.EVT_MENU, lambda e: app.abrir_ayuda(), id=ID_CONTACTO)
 
     def CreatePopupMenu(self):
         menu = wx.Menu()
         menu.Append(ID_CONFIG, "&Configuración...")
         menu.Append(ID_AYUDA, "&Qué puedo decir")
+        menu.Append(ID_CONSOLA, "C&onsola para escribir órdenes...")
+        menu.Append(ID_CONTACTO, "&Ayuda y contacto...")
         menu.AppendSeparator()
         menu.Append(ID_SALIR, "&Salir del asistente")
         return menu
@@ -85,6 +94,9 @@ class AppAsistente(wx.App):
     def __init__(self, nucleo):
         self.nucleo = nucleo
         self._ventana = None
+        self._consola = None
+        self._preguntando_cerrar = False
+        self._sesion_terminada = False
         super().__init__(redirect=False)
 
     def OnInit(self):
@@ -93,9 +105,21 @@ class AppAsistente(wx.App):
         n = self.nucleo
         n.al_salir = lambda: wx.CallAfter(self.salir)
         n.al_abrir_configuracion = lambda: wx.CallAfter(self.abrir_configuracion)
+        n.al_abrir_consola = lambda: wx.CallAfter(self.abrir_consola)
+        n.al_abrir_ayuda = lambda: wx.CallAfter(self.abrir_ayuda)
+        n.al_preguntar_cerrar = lambda: wx.CallAfter(self.preguntar_cerrar)
         n.detector = Detector(VK_TECLAS[n.config.get("teclado", "tecla")],
                               DOBLE_TOQUE[n.config.get("teclado", "doble_toque")])
+        n.detector.atajos = atajos.mapa(n.config)
         self.gancho = crear_gancho(n.detector, lambda a: n.enviar("tecla", a))
+        # Al apagar o cerrar la sesión de Windows: decir la despedida.
+        self.Bind(wx.EVT_QUERY_END_SESSION, self._fin_de_sesion)
+        self.Bind(wx.EVT_END_SESSION, self._fin_de_sesion)
+        try:
+            herramientas.migrar_clave_ia(n.config)  # la clave sin cifrar de versiones anteriores
+        except Exception:
+            log.exception("No se pudo migrar la clave de la IA")
+        self.revisar_instalacion()
         if not self.gancho.iniciar():
             n.enviar("decir", "Atención: no pude activar la tecla para hablar.")
         self.donaciones = Donaciones(n.config)
@@ -166,7 +190,8 @@ class AppAsistente(wx.App):
             traer_al_frente(self._ventana)
             return
         n = self.nucleo
-        self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones)
+        self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones,
+                                             agenda=n.agenda, al_desinstalar=self.salir_para_desinstalar)
         try:
             # Cuando la ventana ya esté visible, ponerla adelante y el foco en la primera opción.
             wx.CallAfter(traer_al_frente, self._ventana)
@@ -185,6 +210,7 @@ class AppAsistente(wx.App):
         n = self.nucleo
         n.detector.vk = VK_TECLAS[n.config.get("teclado", "tecla")]
         n.detector.doble_ms = DOBLE_TOQUE[n.config.get("teclado", "doble_toque")]
+        n.detector.atajos = atajos.mapa(n.config)
         n.voz.aplicar_config()
         try:
             inicio_automatico.aplicar(n.config.get("general", "iniciar_al_encender"))
@@ -192,8 +218,84 @@ class AppAsistente(wx.App):
             log.exception("No se pudo cambiar el inicio automático")
             n.enviar("decir", "No pude cambiar el inicio automático.")
 
+    # ------------------------------------------------------ versión 0.2.3
+
+    def revisar_instalacion(self):
+        """El instalador deja instalacion.txt con "liviana" o "completa" (diccionario)."""
+        archivo = carpeta_datos() / "instalacion.txt"
+        try:
+            tipo = archivo.read_text(encoding="utf-8-sig").strip().lower()
+        except OSError:
+            return
+        n = self.nucleo
+        if tipo in ("liviana", "completa"):
+            n.config.set("diccionario", "instalacion", tipo)
+            n.config.guardar()
+            if tipo == "completa":
+                n.enviar("decir", "Elegiste la instalación completa. El diccionario sin internet se prepara "
+                                  "desde la configuración, en el botón Diccionario.")
+        try:
+            archivo.unlink()
+        except OSError:
+            log.warning("No se pudo borrar %s", archivo)
+
+    def abrir_consola(self):
+        if self._consola:
+            traer_al_frente(self._consola)
+            self._consola.orden.SetFocus()
+            return
+        self._consola = herramientas.Consola(self.marco, self.nucleo)
+        self._consola.Bind(wx.EVT_WINDOW_DESTROY, self._consola_cerrada)
+        self._consola.Show()
+        wx.CallAfter(traer_al_frente, self._consola)
+        wx.CallAfter(self._consola.orden.SetFocus)
+
+    def _consola_cerrada(self, evento):
+        if evento.GetEventObject() is self._consola:
+            self._consola = None
+        evento.Skip()
+
+    def abrir_ayuda(self):
+        n = self.nucleo
+        dialogo = herramientas.AyudaContacto(self._ventana or self.marco, n.config, self.donaciones,
+                                             al_desinstalar=self.salir_para_desinstalar)
+        self._modal(dialogo)
+
+    def preguntar_cerrar(self):
+        if self._preguntando_cerrar:
+            return
+        self._preguntando_cerrar = True
+        try:
+            dialogo = herramientas.PreguntaCerrar(self._ventana or self.marco, self.nucleo.config)
+            if self._modal(dialogo) == wx.ID_YES:
+                self.nucleo.enviar("tecla", "cerrar")
+        finally:
+            self._preguntando_cerrar = False
+
+    def salir_para_desinstalar(self):
+        """El desinstalador pide que el asistente esté cerrado."""
+        self.nucleo.enviar("decir", "Cierro el asistente para que se pueda desinstalar.")
+        wx.CallLater(1500, self.salir)
+
+    def _fin_de_sesion(self, evento):
+        """Windows se apaga o se cierra la sesión: decir una despedida (si están activadas)."""
+        if not self._sesion_terminada:
+            self._sesion_terminada = True
+            n = self.nucleo
+            log.info("Windows termina la sesión")
+            if n.config.get("general", "despedidas"):
+                try:
+                    n.voz.decir(n.despedida())
+                    n.voz.esperar(3)
+                    time.sleep(1.5)
+                except Exception:
+                    log.exception("No se pudo decir la despedida al apagar")
+        evento.Skip()
+
     def salir(self):
         log.info("Cerrando el asistente")
+        if self._consola:
+            self._consola.Destroy()
         self.gancho.detener()
         self.nucleo.detener()
         self.nucleo.voz.esperar(3)

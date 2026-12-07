@@ -9,8 +9,9 @@ Uso, desde la carpeta del proyecto:
 Pasos:
 1. PyInstaller arma el programa con Python incluido en construccion\\dist\\AsistenteVoz
    (AsistenteVoz.exe y AsistenteVoz-texto.exe).
-2. Copia al lado los datos: modelo de Vosk, sonidos, ordenes.ini, proyecto.ini,
-   licencias, COPYING, CREDITOS.md, LICENCIAS.md, PRIVACIDAD.md y PERMISOS.txt.
+2. Copia al lado los datos: modelo de Vosk, sonidos (con el canto), ordenes.ini,
+   proyecto.ini, chistes.ini, recetas.ini, manifiesto.txt, licencias, COPYING,
+   CREDITOS.md, LICENCIAS.md, PRIVACIDAD.md y PERMISOS.txt.
 3. Revisa que no vayan archivos prohibidos (ASIO, la clave privada).
 4. Prepara los textos que muestra el instalador (en RTF, que se lee con NVDA).
 5. Prepara NVDA en construccion\\nvda (lo descarga de nvaccess.org si falta): el
@@ -37,7 +38,9 @@ SALIDA = PROYECTO / "dist"
 sys.path.insert(0, str(PROYECTO))
 
 DATOS = ["ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md", "LICENCIAS.md",
-         "PRIVACIDAD.md", "PERMISOS.txt"]
+         "PRIVACIDAD.md", "PERMISOS.txt",
+         # Nuevos en 0.2.3: se pueden editar con el Bloc de notas.
+         "chistes.ini", "recetas.ini", "manifiesto.txt"]
 CARPETAS = ["sonidos", "licencias", "lib", "modelos"]
 PROHIBIDOS = ("-asio", "clave-privada", "claves-privadas")
 

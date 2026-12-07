@@ -1,0 +1,8 @@
+# MANIFIESTO DEL ASISTENTE (provisorio)
+# Panky lo está escribiendo. Este archivo se puede editar con el Bloc de notas.
+# Las líneas que empiezan con # no se leen en voz alta.
+# El asistente lo lee cuando le preguntan "qué sabes de comedia",
+# "qué sabes de humor" o "por qué cuentas tan buenos chistes".
+
+Sobre la comedia tengo mucho que decir, pero mi manifiesto todavía se está escribiendo.
+Viene pronto. Mientras tanto, pídeme un chiste: di cuéntame un chiste.

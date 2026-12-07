@@ -34,7 +34,8 @@ DESTINO = "opt/asistente-voz"
 FECHA = int(time.time())
 
 ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md",
-            "LICENCIAS.md", "PRIVACIDAD.md", "PERMISOS.txt"]
+            "LICENCIAS.md", "PRIVACIDAD.md", "PERMISOS.txt",
+            "chistes.ini", "recetas.ini", "manifiesto.txt"]
 CARPETAS = ["asistente", "sonidos", "licencias", "modelos"]
 NO_INCLUIR = ("__pycache__", ".pyc", "clave-privada", "claves-privadas", ".dll", ".exe")
 
@@ -43,10 +44,13 @@ DEPENDENCIAS = [
     "python3-requests", "python3-tqdm", "python3-xlib", "libportaudio2",
     "speech-dispatcher", "pkexec | policykit-1", "xdg-user-dirs", "xdg-utils",
     "pulseaudio-utils | alsa-utils",
+    # Nuevo en 0.2.3: fechas dichas de forma general (licencia BSD).
+    "python3-dateparser",
 ]
 # speech-dispatcher va en Depends (más fuerte que Recommends): sin él el asistente no habla.
 # xclip sirve para "lee la selección" y "lee lo copiado".
-RECOMIENDA = ["orca", "xclip | xsel"]
+# libsecret-tools (secret-tool) guarda las claves de IA cifradas en el llavero (0.2.3).
+RECOMIENDA = ["orca", "xclip | xsel", "libsecret-tools"]
 
 DESCRIPCION = """Asistente de voz accesible para personas ciegas
  Escucha órdenes por voz mientras se mantiene apretada una tecla (doble toque

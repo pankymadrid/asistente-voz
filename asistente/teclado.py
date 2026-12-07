@@ -8,10 +8,12 @@
 - Tecla + Enter: confirma (solo cuando el asistente está preguntando algo).
 - Tecla + Escape: cancela (solo cuando el asistente está preguntando algo).
 - Tecla + Shift + Q: cierra el asistente.
+- Atajos de la versión 0.2.3 (ver atajos.py): Tecla + F11, F12, Insert (o
+  Bloq Mayús), R y Escape. Se cambian en la configuración.
 
 La tecla nunca se bloquea: NVDA sigue recibiendo Control y se calla, así el
-micrófono no escucha a NVDA. Solo se bloquean Enter, Escape y Q cuando forman
-parte de un atajo del asistente.
+micrófono no escucha a NVDA. Solo se bloquean Enter, Escape, Q y las teclas de
+los atajos cuando forman parte de un atajo del asistente.
 
 En Windows se usa un gancho de teclado de bajo nivel (WH_KEYBOARD_LL), como NVDA.
 """
@@ -35,13 +37,16 @@ class Detector:
     """Lógica de la tecla, sin nada de Windows (así se puede probar).
 
     evento() recibe cada tecla y devuelve (lista de acciones, bloquear_tecla).
-    Acciones posibles: callar, empezar, terminar, abortar, confirmar, cancelar, cerrar.
+    Acciones posibles: callar, empezar, terminar, abortar, confirmar, cancelar, cerrar,
+    y las de los atajos (atajo_titulo, atajo_consola, atajo_configuracion,
+    atajo_recomendaciones, atajo_cerrar), según el diccionario 'atajos'.
     """
 
     def __init__(self, vk_tecla=VK_TECLAS["control_derecho"], doble_ms=450):
         self.vk = vk_tecla
         self.doble_ms = doble_ms
         self.esperando_confirmacion = False
+        self.atajos = {}  # código de tecla -> acción (lo arma atajos.mapa)
         self._abajo = False
         self._t_abajo = 0
         self._otra = False
@@ -85,6 +90,8 @@ class Detector:
             acciones.append("confirmar")
         elif vk == VK_ESCAPE and self.esperando_confirmacion:
             acciones.append("cancelar")
+        elif vk in self.atajos and not self._shift:
+            acciones.append(self.atajos[vk])
         if acciones:
             self._bloqueadas.add(vk)
             return acciones, True

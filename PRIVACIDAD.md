@@ -34,6 +34,9 @@ exista la web, aquí se publicará un correo de contacto para ejercer tus derech
 | Carpetas permitidas y nombres propios | Abrir tus programas y carpetas | Tu equipo | No |
 | Registro de donante: nombre, correo y tipo de uso | Recordar que apoyaste el proyecto y, si es una institución, informarte del plan empresarial | Tu equipo | No (el tipo de uso solo si te registras) |
 | Código de agradecimiento | Dejar de pedirte donaciones | Tu equipo. Se revisa sin internet | No |
+| Eventos de la agenda (desde 0.2.3) | Recordarte tus eventos | Tu equipo (agenda.json) | No |
+| Palabra que preguntas al diccionario (desde 0.2.3) | Buscar su significado | Se envía a Wikcionario; no se guarda | Solo si usas esa orden |
+| Correo de tu calendario y claves de IA (desde 0.2.3) | Conectar servicios en el futuro | Tu equipo; las claves cifradas en el llavero del sistema | No |
 
 Los archivos quedan en:
 
@@ -50,7 +53,16 @@ a ningún lado.
 
 ## Internet
 
-- Hoy ninguna orden usa internet.
+- Desde la versión 0.2.3, una sola orden usa internet: "qué significa [palabra]".
+  Envía **solo la palabra** a Wikcionario (es.wiktionary.org, de la Fundación
+  Wikimedia), sin tu nombre ni otros datos. Si instalas el diccionario sin internet,
+  no envía nada.
+- La **agenda** queda solo en tu equipo (agenda.json en la carpeta de datos). La
+  conexión con Google Calendar, Outlook, iCloud o CalDAV está preparada pero
+  **no conectada**: hoy no se envía nada.
+- Las **claves** de inteligencias artificiales, si las escribes, se guardan cifradas
+  en el Administrador de credenciales de Windows (o el llavero de Linux), nunca en
+  config.ini. Hoy la conexión con IA está preparada pero no conectada.
 - Para saber si hay conexión, el asistente le pregunta a Windows, sin enviar nada.
 - Si más adelante conectas una IA por internet (opción de la configuración), lo
   que le pidas a esa IA se enviará a la empresa que elijas, con sus propias reglas

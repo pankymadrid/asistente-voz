@@ -28,6 +28,12 @@ TECLAS_X11 = {
     "Return": 0x0D, "KP_Enter": 0x0D, "Escape": 0x1B,
     "q": 0x51, "Q": 0x51,
     "Shift_L": 0xA0, "Shift_R": 0xA1,
+    # Teclas de los atajos (versión 0.2.3).
+    **{f"F{n}": 0x6F + n for n in range(1, 13)},
+    "Insert": 0x2D, "KP_Insert": 0x2D, "Caps_Lock": 0x14, "Home": 0x24, "End": 0x23,
+    "BackSpace": 0x08, "Pause": 0x13, "space": 0x20,
+    **{c: ord(c.upper()) for c in "abcdefghijklmnoprstuvwxyz"},
+    **{c: ord(c) for c in "ABCDEFGHIJKLMNOPRSTUVWXYZ"},
 }
 OTRA_TECLA = 0x1000  # cualquier otra tecla: código propio, que el Detector trata como "otra"
 

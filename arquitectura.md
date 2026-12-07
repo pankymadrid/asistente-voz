@@ -1,10 +1,13 @@
-# Arquitectura del asistente (versión 0.2.2)
+# Arquitectura del asistente (versión 0.2.3)
 
 La versión 0.2 es el **núcleo independiente** del camino 4 (híbrido) de informe-referencias.md.
 La 0.2.1 le suma el instalador, el primer inicio, el permiso con contraseña, las donaciones,
 el paquete para Debian y los pendientes de version-0.2.md (ver "Novedades de la versión 0.2.1").
 La 0.2.2 hace que el instalador hable desde el inicio, ofrece NVDA o el Narrador si no hay lector de pantalla,
 agrega la carpeta para pendrive de Linux y la lectura propia del asistente (ver "Novedades de la versión 0.2.2").
+La 0.2.3 suma atajos con Control derecho, consola para escribir órdenes, fechas, agenda, calculadora,
+saludo y despedidas, entretención, diccionario y ventanas preparadas para IA y calendarios
+(ver "Novedades de la versión 0.2.3"; manda version-0.2.3.md).
 El complemento pequeño de NVDA queda para la versión 0.3.
 Lo que manda sobre el comportamiento es version-0.2.md, más instalador-y-primer-inicio.md.
 
@@ -55,6 +58,22 @@ proyecto-asistente/
     teclado_linux.py       tecla para hablar en Linux, con X11 (sin probar)
     lectura.py             leer título, selección, lo copiado y dónde estoy (Windows y Linux)
     lectores.py            saber si hay lector de pantalla; en Linux, activar Orca
+    atajos.py              atajos con Control derecho y lectura de la tecla de NVDA (0.2.3)
+    ventanas_herramientas.py  consola, ¿Seguro?, ayuda y contacto, atajos, IA, calendario, diccionario (0.2.3)
+    numeros.py             números dichos con palabras a cifras, y cifras a texto (0.2.3)
+    calculadora.py         cuentas dichas en voz (0.2.3)
+    fechas.py              fechas en lenguaje general y feriados de Chile (0.2.3)
+    agenda.py              agenda propia, avisos e importar/exportar .ics (0.2.3)
+    calendarios.py         Google, Outlook, iCloud, CalDAV: preparado, sin conectar (0.2.3)
+    entretencion.py        saludo, despedidas, chistes, recetas, manifiesto y canto (0.2.3)
+    diccionario.py         "qué significa": Wikcionario por internet o diccionario local (0.2.3)
+    diccionario_local.py   arma el diccionario sin internet desde el volcado del Wikcionario (0.2.3)
+    credenciales.py        claves cifradas: Administrador de credenciales o secret-tool (0.2.3)
+    proveedores_ia.py      lista de servicios de IA (preparada, sin conectar) (0.2.3)
+  chistes.ini              chistes provisorios (se editan con el Bloc de notas)
+  recetas.ini              recetas chilenas
+  manifiesto.txt           manifiesto provisorio
+  sonidos/canto/           audios provisorios de "canta una canción"
   proyecto.ini             único lugar con las direcciones web (donaciones, plan empresarial)
   PRIVACIDAD.md            política de privacidad
   PERMISOS.txt             lo que puede hacer el asistente (se muestra en el instalador)
@@ -320,6 +339,47 @@ Para cuando no hay lector de pantalla. Usan la voz del asistente:
 ### Qué no se pudo probar en la 0.2.2
 - Todo lo de Linux: el .deb, la carpeta para pendrive, la voz con spd-say, pkexec, Orca y la lectura con xclip.
 - La voz SAPI del instalador sin lector de pantalla, el modo con JAWS y el Narrador, y la instalación de NVDA desde el instalador: este equipo tiene NVDA funcionando.
+## Novedades de la versión 0.2.3
+
+### Atajos con Control derecho (atajos.py, teclado.py, nucleo.py)
+Mientras se mantiene Control derecho:
+- **F11** lee el nombre de la ventana activa.
+- **F12** abre la consola para escribir órdenes (Enter las envía; las respuestas aparecen ahí y se dicen).
+- **Insert** abre la configuración. Si NVDA usa Insert como su tecla, se usa **Bloq Mayús** (se lee de nvda.ini, NVDAModifierKeys: 1 Bloq Mayús, 2 y 4 Insert).
+- **R** lee recomendaciones y órdenes, en tres partes; vuelve a empezar después de 90 segundos.
+- **Escape**: si hay algo esperando respuesta, lo cancela; si no, abre la ventana "¿Seguro?" para cerrar.
+Todas se cambian en Configuración → Atajos de teclado (sin repetir teclas). Control derecho + Shift + Q sigue cerrando directo.
+
+### Entender (entender.py)
+Nuevo paso 2b, antes de "contiene todas las palabras": **detectores** (campo detector en ordenes.ini) que reconocen fechas, cuentas y consultas de la agenda dichas de cualquier forma.
+
+### Fechas y feriados (fechas.py, numeros.py)
+Reglas propias en español más dateparser (BSD) como respaldo. Feriados de Chile calculados: Pascua, solsticio de invierno (Pueblos Indígenas), traslados a lunes de la Ley 19.668. "Este lunes" es esta semana; "el lunes" dicho un lunes es el siguiente. Horas de 1 a 7 sin "de la mañana" se entienden de la tarde.
+
+### Agenda (agenda.py) y calendarios (calendarios.py)
+agenda.json en la carpeta de datos, con escritura segura. Crear, consultar, próximo evento, mover y borrar (borrar siempre pregunta). Un hilo revisa cada 20 segundos y avisa con el sonido de "importante" (con los minutos de anticipación elegidos). Exporta e importa .ics. La conexión con Google, Outlook, iCloud y CalDAV está **preparada pero no conectada**.
+
+### Saludo, despedidas y entretención (entretencion.py)
+Saludo según la hora al iniciar. Diez despedidas al cerrar o al apagar Windows (EVT_QUERY_END_SESSION); se apagan en el Perfil. Chistes en orden y sin repetir en cada sesión (los negros solo con su propia orden y no aparecen en la ayuda), manifiesto, recetas paso a paso y el ciclo de "canta una canción". Todo provisorio y editable.
+
+### Diccionario (diccionario.py, diccionario_local.py)
+"Qué significa X": primero busca en el diccionario local (SQLite) si existe; si no, en la API de es.wiktionary.org. Solo envía la palabra. La instalación completa solo deja preparado el proceso: el volcado se descarga y se arma desde la configuración.
+
+### IA preparada (proveedores_ia.py, credenciales.py)
+Ventana con la lista de servicios (DeepSeek, Hugging Face, OpenRouter, Groq, Gemini, Mistral, Claude, OpenAI, compatible, Ollama, LM Studio). La clave se guarda cifrada en el Administrador de credenciales (o secret-tool en Linux), nunca en config.ini. **No se conecta todavía.**
+
+### Configuración
+Las ventanas secundarias escriben en un ConfigTemporal: sus cambios se guardan al aceptar la configuración (las claves y los eventos, al momento). Nuevo "Ayuda y contacto" (también F1): enviar un error con el registro, comentario, contacto, donaciones y desinstalar. config.ini y ordenes.ini se leen aunque el Bloc de notas los guarde con BOM.
+
+### Instalador
+Página "Tipo de instalación": liviana (recomendada) o completa. Escribe instalacion.txt; el asistente lo lee al iniciar, lo guarda en la configuración y lo borra.
+
+### Qué no se pudo probar en la 0.2.3
+- Los atajos reales con el teclado y las ventanas con NVDA (se probaron creándolas y con pruebas automáticas).
+- La despedida al apagar Windows.
+- Armar el diccionario completo (no se descargó el volcado, de unos cientos de MB).
+- Todo lo de Linux.
+
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

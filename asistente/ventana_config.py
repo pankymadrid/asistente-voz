@@ -244,14 +244,43 @@ def _pedir_nombre_propio(padre):
     return f"{nombre} = {ruta}" if ruta else None
 
 
+class ConfigTemporal:
+    """Lee de la configuración, pero guarda los cambios aparte hasta aplicar()."""
+
+    def __init__(self, config):
+        self.config = config
+        self.cambios = {}
+
+    def get(self, seccion, clave):
+        if (seccion, clave) in self.cambios:
+            return self.cambios[(seccion, clave)]
+        return self.config.get(seccion, clave)
+
+    def set(self, seccion, clave, valor):
+        self.cambios[(seccion, clave)] = valor
+
+    def guardar(self):
+        pass  # se guarda junto con la configuración
+
+    def aplicar(self, config):
+        for (seccion, clave), valor in self.cambios.items():
+            config.set(seccion, clave, valor)
+
+
 class VentanaConfiguracion(wx.Dialog):
-    def __init__(self, padre, config, sonidos=None, voz=None, donaciones=None):
+    def __init__(self, padre, config, sonidos=None, voz=None, donaciones=None, agenda=None,
+                 al_desinstalar=None):
         super().__init__(padre, title="Configuración del asistente de voz",
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.config = config
         self.sonidos = sonidos
         self.voz = voz
         self.donaciones = donaciones
+        self.agenda = agenda
+        self.al_desinstalar = al_desinstalar
+        self._saludo = config.get("general", "saludo")
+        self._despedidas = config.get("general", "despedidas")
+        self._temporal = ConfigTemporal(config)  # cambios de las ventanas secundarias
         self._medidores = {}
         self._puntos = {}
         self._estado_puntos = {}
@@ -331,11 +360,10 @@ class VentanaConfiguracion(wx.Dialog):
         b = _agregar(s, wx.Button(panel, label="Com&binaciones de chasquidos..."))
         b.Bind(wx.EVT_BUTTON, self._combinaciones)
 
-        # 6. IA por internet (preparado para más adelante).
-        self.ia = _choice(panel, s, "&Conectar una IA por internet (todavía no se usa):", cfg.PROVEEDORES_IA)
-        _elegir(self.ia, config.get("ia", "proveedor"))
-        _etiqueta(panel, s, "C&lave de la IA (se guarda sin cifrar en este equipo):")
-        self.clave = _agregar(s, wx.TextCtrl(panel, value=config.get("ia", "clave"), style=wx.TE_PASSWORD))
+        # 6. IA por internet (preparado para más adelante). Desde 0.2.3, en su propia ventana,
+        #    con la lista de servicios y la clave cifrada.
+        b = _agregar(s, wx.Button(panel, label="&Conexión con inteligencias artificiales (preparada)..."))
+        b.Bind(wx.EVT_BUTTON, self._conexion_ia)
 
         # 7. Órdenes y nombres propios.
         b = _agregar(s, wx.Button(panel, label="&Editar órdenes (se abre en el Bloc de notas)"))
@@ -360,6 +388,17 @@ class VentanaConfiguracion(wx.Dialog):
         # 11. Donaciones, código de agradecimiento y registro voluntario.
         b = _agregar(s, wx.Button(panel, label="Donaciones &y registro voluntario..."))
         b.Bind(wx.EVT_BUTTON, self._donaciones)
+
+        # Nuevo en 0.2.3: atajos, calendario y agenda, diccionario, y ayuda y contacto (F1).
+        b = _agregar(s, wx.Button(panel, label="Ata&jos de teclado..."))
+        b.Bind(wx.EVT_BUTTON, self._editar_atajos)
+        b = _agregar(s, wx.Button(panel, label="Ca&lendario y agenda..."))
+        b.Bind(wx.EVT_BUTTON, self._calendario_agenda)
+        b = _agregar(s, wx.Button(panel, label="Diccionario (&Wikcionario)..."))
+        b.Bind(wx.EVT_BUTTON, self._diccionario_ventana)
+        b = _agregar(s, wx.Button(panel, label="Ayuda y contacto (F1)..."))
+        b.Bind(wx.EVT_BUTTON, self._ayuda_contacto)
+        self.Bind(wx.EVT_CHAR_HOOK, self._tecla)
 
         botones = wx.StdDialogButtonSizer()
         aceptar = wx.Button(panel, wx.ID_OK, "Aceptar")
@@ -547,10 +586,64 @@ class VentanaConfiguracion(wx.Dialog):
     def _perfil(self, evento):
         from .ventanas_extra import Perfil
 
-        with Perfil(self, self.config) as d:
+        with Perfil(self, self.config, saludo=self._saludo, despedidas=self._despedidas) as d:
             if d.ShowModal() == wx.ID_OK:
                 self._perfil_tipo = "personal" if d.personal.GetValue() else "compartido"
                 self._perfil_nombre = d.nombre.GetValue().strip() if d.personal.GetValue() else ""
+                self._saludo = d.saludo.GetValue()
+                self._despedidas = d.despedidas.GetValue()
+
+    # -------------------------------------------------------- nuevo en 0.2.3
+
+    def _tecla(self, evento):
+        if evento.GetKeyCode() == wx.WXK_F1:
+            self._ayuda_contacto(None)
+            return
+        evento.Skip()
+
+    # Las ventanas secundarias leen y escriben en self._temporal: sus cambios se
+    # guardan en config.ini recién al aceptar la configuración (Cancelar los descarta).
+    # Excepciones: las claves de IA y los eventos de la agenda se guardan al momento.
+
+    def _conexion_ia(self, evento):
+        from .ventanas_herramientas import ConexionIA
+
+        with ConexionIA(self, self._temporal) as d:
+            if d.ShowModal() == wx.ID_OK:
+                d.guardar_en(self._temporal)
+
+    def _editar_atajos(self, evento):
+        from .ventanas_herramientas import Atajos
+
+        with Atajos(self, self._temporal, cfg.TECLAS[_valor(self.tecla)]) as d:
+            if d.ShowModal() == wx.ID_OK:
+                d.guardar_en(self._temporal)
+
+    def _calendario_agenda(self, evento):
+        from .agenda import Agenda
+        from .ventanas_herramientas import CalendarioYAgenda
+
+        with CalendarioYAgenda(self, self._temporal, self.agenda or Agenda()) as d:
+            if d.ShowModal() == wx.ID_OK:
+                d.guardar_en(self._temporal)
+
+    def _diccionario_ventana(self, evento):
+        from .ventanas_herramientas import Diccionario
+
+        with Diccionario(self, self._temporal, al_decir=lambda t: wx.CallAfter(self._decir, t)) as d:
+            if d.ShowModal() == wx.ID_OK:
+                d.guardar_en(self._temporal)
+
+    def _ayuda_contacto(self, evento):
+        from .ventanas_herramientas import AyudaContacto
+
+        def desinstalar():
+            self.EndModal(wx.ID_CANCEL)
+            if self.al_desinstalar:
+                self.al_desinstalar()
+
+        with AyudaContacto(self, self.config, self.donaciones, al_desinstalar=desinstalar) as d:
+            d.ShowModal()
 
     def _donaciones(self, evento):
         from .donaciones import Donaciones
@@ -576,9 +669,10 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("voz", "voz_propia", self._voz_propia)
         config.set("voz", "velocidad", self._velocidad)
         config.set("sonidos", "banco", _valor(self.banco))
-        config.set("ia", "proveedor", _valor(self.ia))
-        config.set("ia", "clave", self.clave.GetValue().strip())
         config.set("ordenes", "confirmacion", _valor(self.confirmar))
+        config.set("general", "saludo", self._saludo)
+        config.set("general", "despedidas", self._despedidas)
+        self._temporal.aplicar(config)  # IA, atajos, calendario y agenda, diccionario
         config.set("carpetas", "extra", self._carpetas)
         for aviso, cantidad in self._chasquidos.items():
             config.set("sonidos", f"chasquidos_{aviso}", cantidad)

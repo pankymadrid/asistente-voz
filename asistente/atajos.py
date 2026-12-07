@@ -1,0 +1,164 @@
+# Asistente de voz accesible
+# Copyright (C) 2026 Punky y colaboradores
+# Licencia: GPL 2 o posterior. Ver el archivo COPYING. Sin ninguna garantía.
+"""Atajos de teclado con la tecla del asistente (Control derecho por defecto).
+
+Por defecto (version-0.2.3.md):
+  - Control derecho + F11: lee el nombre de la ventana que está al frente.
+  - Control derecho + F12: abre la consola para escribir órdenes.
+  - Control derecho + Insert: abre la configuración. Si NVDA (u Orca) usa
+    Insert como tecla modificadora y no Bloq Mayús, pasa a ser
+    Control derecho + Bloq Mayús.
+  - Control derecho + R: lee recomendaciones y órdenes (otra vez R lee más).
+  - Control derecho + Escape: si hay una pregunta o un dictado esperando, lo
+    cancela; si no, abre la ventana para cerrar el asistente ("¿Seguro?").
+Todos se cambian en la configuración. Solo se toma el Control derecho: con el
+Control izquierdo, las teclas siguen haciendo lo de siempre en cada programa.
+"""
+
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+# Nombre guardado -> (texto para la persona, código de tecla de Windows).
+TECLAS = {
+    "desactivado": ("Desactivado", None),
+    **{f"f{n}": (f"F{n}", 0x6F + n) for n in range(1, 13)},
+    "insert": ("Insert", 0x2D),
+    "bloq_mayus": ("Bloq Mayús", 0x14),
+    "escape": ("Escape", 0x1B),
+    "inicio": ("Inicio", 0x24),
+    "fin": ("Fin", 0x23),
+    "retroceso": ("Retroceso", 0x08),
+    "pausa": ("Pausa", 0x13),
+    "espacio": ("Barra espaciadora", 0x20),
+    # Letras, menos la Q (Control derecho + Shift + Q cierra el asistente).
+    **{c.lower(): (c, ord(c)) for c in "ABCDEFGHIJKLMNOPRSTUVWXYZ"},
+}
+
+# Atajo -> (descripción, tecla por defecto). "auto": según la tecla de NVDA u Orca.
+ATAJOS = {
+    "titulo": ("Leer el nombre de la ventana", "f11"),
+    "consola": ("Abrir la consola para escribir órdenes", "f12"),
+    "configuracion": ("Abrir la configuración", "auto"),
+    "recomendaciones": ("Leer recomendaciones y órdenes", "r"),
+    "cerrar": ("Cerrar el asistente (pregunta antes; si hay algo esperando, lo cancela)", "escape"),
+}
+OPCIONES = {"auto": "Automática: Insert, o Bloq Mayús si NVDA usa Insert",
+            **{k: v[0] for k, v in TECLAS.items()}}
+
+# Opciones de NVDA (config/configFlags.py, NVDAKey): qué teclas son la "tecla de NVDA".
+NVDA_BLOQ_MAYUS, NVDA_INSERT_NUMERICO, NVDA_INSERT = 1, 2, 4
+
+
+def teclas_nvda(archivo=None):
+    """Teclas modificadoras de NVDA (o de Orca en Linux): conjunto con
+    'bloq_mayus' y/o 'insert'. Si no se puede saber, lo de fábrica: {'insert'}."""
+    if sys.platform != "win32":
+        return _teclas_orca()
+    archivo = Path(archivo) if archivo else Path(os.environ.get("APPDATA", "")) / "nvda" / "nvda.ini"
+    teclado = _seccion_configobj(archivo, "keyboard")
+    if teclado is None:
+        return {"insert"}
+    teclas = set()
+    valor = teclado.get("NVDAModifierKeys")
+    if valor is not None:
+        try:
+            n = int(valor)
+        except ValueError:
+            return {"insert"}
+        if n & NVDA_BLOQ_MAYUS:
+            teclas.add("bloq_mayus")
+        if n & (NVDA_INSERT | NVDA_INSERT_NUMERICO):
+            teclas.add("insert")
+        return teclas or {"insert"}
+    # Versiones antiguas de NVDA: una opción por tecla.
+    si = ("true", "1", "yes")
+    if teclado.get("useCapsLockAsNVDAModifierKey", "False").strip().lower() in si:
+        teclas.add("bloq_mayus")
+    if (teclado.get("useNumpadInsertAsNVDAModifierKey", "True").strip().lower() in si or
+            teclado.get("useExtendedInsertAsNVDAModifierKey", "True").strip().lower() in si):
+        teclas.add("insert")
+    return teclas or {"insert"}
+
+
+def _seccion_configobj(archivo, nombre):
+    """Lee una sección de primer nivel de un archivo de NVDA (formato configobj, que
+    tiene subsecciones [[...]] que configparser no entiende). {clave: valor} o None."""
+    try:
+        lineas = Path(archivo).read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return None
+    valores, dentro = None, False
+    for linea in lineas:
+        limpia = linea.strip()
+        if limpia.startswith("[["):  # subsección: sus claves no son de la sección
+            dentro = False
+            continue
+        if limpia.startswith("["):
+            dentro = limpia == f"[{nombre}]"
+            if dentro:
+                valores = {}
+            continue
+        if dentro and "=" in limpia and not limpia.startswith("#"):
+            clave, valor = limpia.split("=", 1)
+            valores.setdefault(clave.strip(), valor.strip().strip('"'))
+    return valores
+
+
+def _teclas_orca():
+    """Orca: ~/.local/share/orca/user-settings.conf, opción orcaModifierKeys (sin probar)."""
+    archivo = Path.home() / ".local" / "share" / "orca" / "user-settings.conf"
+    try:
+        datos = json.loads(archivo.read_text(encoding="utf-8"))
+        nombres = datos.get("general", {}).get("orcaModifierKeys", [])
+    except (OSError, ValueError, AttributeError):
+        return {"insert"}
+    teclas = set()
+    if "Caps_Lock" in nombres:
+        teclas.add("bloq_mayus")
+    if "Insert" in nombres or "KP_Insert" in nombres:
+        teclas.add("insert")
+    return teclas or {"insert"}
+
+
+def tecla_configuracion_automatica(teclas_lector=None):
+    """Insert, salvo que el lector use Insert y no Bloq Mayús: entonces Bloq Mayús."""
+    teclas = teclas_lector if teclas_lector is not None else teclas_nvda()
+    if "bloq_mayus" in teclas:
+        return "insert"
+    if "insert" in teclas:
+        return "bloq_mayus"
+    return "insert"
+
+
+def tecla_de(config, atajo, teclas_lector=None):
+    """Nombre guardado de la tecla de un atajo, ya resuelto ("auto" -> insert o bloq_mayus)."""
+    valor = config.get("atajos", atajo)
+    if valor == "auto":
+        return tecla_configuracion_automatica(teclas_lector)
+    return valor
+
+
+def mapa(config, teclas_lector=None):
+    """{código de tecla: acción} para el Detector. Acción: 'atajo_<nombre>'."""
+    resultado = {}
+    for atajo in ATAJOS:
+        _, vk = TECLAS.get(tecla_de(config, atajo, teclas_lector), (None, None))
+        if vk is not None and vk not in resultado:
+            resultado[vk] = f"atajo_{atajo}"
+    return resultado
+
+
+def describir(config, nombre_tecla="Control derecho", teclas_lector=None):
+    """Frases como 'Control derecho más F11: leer el nombre de la ventana'."""
+    partes = []
+    for atajo, (descripcion, _) in ATAJOS.items():
+        tecla = tecla_de(config, atajo, teclas_lector)
+        if tecla != "desactivado":
+            partes.append(f"{nombre_tecla} más {TECLAS[tecla][0]}: {descripcion[0].lower()}{descripcion[1:]}")
+    return partes

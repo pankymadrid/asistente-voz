@@ -25,9 +25,12 @@
 ;   6. Botón para guardar una copia de la licencia, los permisos y la privacidad.
 ;   7. Lugar de instalación (por defecto, la carpeta de programas del usuario).
 ;   8. Accesos directos: escritorio y menú Inicio, y cómo anclar a la barra de tareas.
-;   9. Código de agradecimiento (opcional).
-;  10. Instalación.
-;  11. Pantalla final: "Hacer un donativo" y "Abrir el asistente ahora".
+;   9. Tipo de instalación (versión 0.2.3): liviana (recomendada; el diccionario busca en
+;      internet) o completa (diccionario sin internet, que se prepara después desde la
+;      configuración). La elección queda en %APPDATA%\AsistenteVoz\instalacion.txt.
+;  10. Código de agradecimiento (opcional).
+;  11. Instalación.
+;  12. Pantalla final: "Hacer un donativo" y "Abrir el asistente ahora".
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -147,6 +150,8 @@ var
   AceptoLicencia, AceptoPermisos, SinCasilla: TNewCheckBox;
   VisorLicencia, VisorPermisos, VisorPrivacidad: TRichEditViewer;
   OpcionNvda, OpcionNarrador, OpcionSeguir: TNewRadioButton;
+  PaginaTipo: TWizardPage;
+  OpcionLiviana, OpcionCompleta: TNewRadioButton;
   PaginaCodigo: TInputQueryWizardPage;
   BotonDonar, BotonRepetir: TNewButton;
 
@@ -390,6 +395,18 @@ begin
     Tareas := DescribirLista(WizardForm.TasksList);
     Result := 'Accesos directos. Hay dos casillas: ' + Tareas +
       'Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. ' + TEXTO_ANCLAR +
+      ' Para seguir, Alt más S.';
+  end
+  else if (PaginaTipo <> nil) and (Pagina = PaginaTipo.ID) then
+  begin
+    if OpcionCompleta.Checked then
+      Tareas := 'Está elegida la completa.'
+    else
+      Tareas := 'Está elegida la liviana.';
+    Result := 'Tipo de instalación. Hay dos opciones; elige con las flechas arriba y abajo. ' +
+      'Uno: liviana, la recomendada. El diccionario, cuando preguntas qué significa una palabra, busca en ' +
+      'internet, en Wikcionario. Dos: completa. Además deja preparado un diccionario sin internet, que se ' +
+      'descarga después desde la configuración, del orden de 100 megabytes. ' + Tareas +
       ' Para seguir, Alt más S.';
   end
   else if Pagina = PaginaCodigo.ID then
@@ -719,7 +736,21 @@ begin
   Boton.Caption := '&Guardar una copia en Documentos';
   Boton.OnClick := @GuardarCopia;
 
-  PaginaCodigo := CreateInputQueryPage(wpSelectTasks, 'Código de agradecimiento (opcional)',
+  PaginaTipo := CreateCustomPage(wpSelectTasks, 'Tipo de instalación',
+    'Liviana (recomendada) o completa. Se puede cambiar después en la configuración.');
+  Texto := TNewStaticText.Create(PaginaTipo);
+  Texto.Parent := PaginaTipo.Surface;
+  Texto.Width := PaginaTipo.SurfaceWidth;
+  Texto.WordWrap := True;
+  Texto.Caption := 'La liviana busca en internet el significado de las palabras (Wikcionario). ' +
+    'La completa deja preparado un diccionario sin internet, que se descarga después desde la ' +
+    'configuración (botón Diccionario), del orden de 100 MB.';
+  OpcionLiviana := NuevaOpcion(PaginaTipo, 'Instalación &liviana (recomendada)', Texto.Top + Texto.Height + ScaleY(12));
+  OpcionCompleta := NuevaOpcion(PaginaTipo, 'Instalación co&mpleta (con diccionario sin internet)',
+    OpcionLiviana.Top + ScaleY(26));
+  OpcionLiviana.Checked := True;
+
+  PaginaCodigo := CreateInputQueryPage(PaginaTipo.ID, 'Código de agradecimiento (opcional)',
     'Si donaste o pagaste al descargar, escribe o pega tu código y no te volveremos a pedir donaciones.',
     'Si no tienes código, deja el campo vacío y aprieta Siguiente. Se revisa sin internet. ' +
     'También puedes ingresarlo después en la configuración del asistente.');
@@ -808,6 +839,13 @@ var
 begin
   if CurStep <> ssPostInstall then
     exit;
+  { Tipo de instalación: el asistente lo lee al iniciar y borra el archivo. }
+  Archivo := ExpandConstant('{userappdata}\AsistenteVoz\instalacion.txt');
+  ForceDirectories(ExtractFileDir(Archivo));
+  if OpcionCompleta.Checked then
+    SaveStringToFile(Archivo, 'completa', False)
+  else
+    SaveStringToFile(Archivo, 'liviana', False);
   Codigo := Trim(PaginaCodigo.Values[0]);
   if Codigo = '' then
     exit;

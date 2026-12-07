@@ -78,6 +78,27 @@ Revisado el 6 de diciembre de 2026.
 
 **Obligaciones por incluir NVDA:** como se distribuye un programa GPL ya compilado, hay que dar acceso a su código fuente. Se cumple indicando dónde está: github.com/nvaccess/nvda, etiqueta release-2026.3.2, y ofreciendo entregar una copia si alguien la pide (anotado en licencias\LEEME.md). Además va su licencia completa, el instalador va sin cambios y no se usa la marca NVDA en el nombre del asistente.
 
+### Nuevo en la versión 0.2.3: fechas, diccionario, canto y entretención
+
+Revisado el 7 de diciembre de 2026, con los metadatos de los paquetes instalados en .venv.
+
+| Pieza | Versión | Licencia | ¿Va dentro de lo que se distribuye? |
+|---|---|---|---|
+| dateparser | 1.5.1 | BSD-3-Clause | Sí (en Windows dentro del .exe; en Debian se pide python3-dateparser) |
+| python-dateutil | 4.0.0 | Apache 2.0 y BSD-3-Clause | Sí, dependencia de dateparser |
+| pytz | 2026.6 | MIT | Sí, dependencia de dateparser |
+| regex | 2026.12.6 | Apache 2.0 (y CNRI-Python en partes antiguas) | Sí, dependencia de dateparser |
+| tzlocal | 5.4.5 | MIT | Sí, dependencia de dateparser |
+| tzdata | 2026.6 | Apache 2.0 (datos de zonas horarias de IANA, dominio público) | Sí, dependencia de dateparser |
+| Wikcionario en español (es.wiktionary.org) | — | Textos CC BY-SA 4.0 (y GFDL) | No se incluye: el asistente consulta en internet. Si se arma el diccionario sin internet, el archivo queda solo en el equipo de la persona. Siempre se dice "Fuente: Wikcionario" |
+| Chistes, manifiesto, recetas y melodías del canto | — | Escritos y generados por el proyecto: GPL 2 o posterior. Son **provisorios** | Sí |
+
+Notas:
+
+- **CC BY-SA del Wikcionario:** pide dar crédito y compartir igual. Al leer una definición el asistente dice la fuente. Si algún día se distribuye el diccionario sin internet ya armado, hay que distribuirlo con licencia CC BY-SA y el crédito; por ahora no se distribuye: cada persona lo descarga desde su equipo.
+- **Chistes, letras y grabaciones:** no se copió ningún chiste, letra ni grabación de nadie. Los dos audios del canto (sonidos/canto/canto-3.wav y canto-4.wav) son melodías originales generadas con fórmulas.
+- **Calendarios e inteligencias artificiales:** solo se preparó la ventana; no se usa ninguna biblioteca ni API de Google, Microsoft, Apple, DeepSeek, Hugging Face u otros. Al conectarlos habrá que revisar sus condiciones de uso.
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |

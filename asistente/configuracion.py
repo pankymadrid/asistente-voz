@@ -14,6 +14,9 @@ import sys
 import threading
 from pathlib import Path
 
+from . import atajos as _atajos
+from . import proveedores_ia as _ia
+
 log = logging.getLogger(__name__)
 
 def _carpeta_proyecto():
@@ -86,12 +89,27 @@ CHASQUIDOS_POR_DEFECTO = {
     "empezar": "1", "terminar": "0", "ok": "1", "importante": "2",
     "pregunta": "2", "error": "3", "cancelar": "3",
 }
-PROVEEDORES_IA = {
-    "ninguna": "Ninguna",
-    "claude": "Claude (Anthropic)",
-    "openai": "OpenAI",
-    "gemini": "Gemini (Google)",
-    "local": "Modelo local en este equipo",
+# Servicios de IA: la lista completa está en proveedores_ia.py (nuevo en 0.2.3).
+PROVEEDORES_IA = _ia.opciones()
+CALENDARIOS = {
+    "ninguno": "Solo la agenda del asistente (sin conectar)",
+    "google": "Google Calendar",
+    "outlook": "Microsoft Outlook, Microsoft 365 u Outlook.com",
+    "icloud": "Apple iCloud Calendar",
+    "caldav": "Otro calendario CalDAV (por ejemplo Nextcloud)",
+    "ics": "Una dirección .ics (solo lectura)",
+}
+AVISO_AGENDA = {
+    "0": "A la hora del evento",
+    "5": "5 minutos antes",
+    "10": "10 minutos antes",
+    "15": "15 minutos antes",
+    "30": "30 minutos antes",
+    "60": "1 hora antes",
+}
+INSTALACION = {
+    "liviana": "Liviana (recomendada): busca en internet",
+    "completa": "Completa: con diccionario sin internet",
 }
 CONFIRMACION = {
     "mixta": "Sonido para lo simple y frase para lo importante",
@@ -147,6 +165,18 @@ ESQUEMA = {
     ("registro", "nombre"): ("texto", "", None),
     ("registro", "correo"): ("texto", "", None),
     ("registro", "uso"): ("opcion", "", USO),
+    # Nuevo en 0.2.3 (version-0.2.3.md).
+    ("general", "saludo"): ("bool", True, None),
+    ("general", "despedidas"): ("bool", True, None),
+    **{("atajos", nombre): ("opcion", defecto, _atajos.OPCIONES)
+       for nombre, (_, defecto) in _atajos.ATAJOS.items()},
+    ("ia", "modelo"): ("texto", "", None),
+    ("ia", "direccion"): ("texto", "", None),
+    ("calendario", "proveedor"): ("opcion", "google", CALENDARIOS),
+    ("calendario", "cuenta"): ("texto", "", None),
+    ("calendario", "direccion"): ("texto", "", None),
+    ("agenda", "aviso_minutos"): ("opcion", "0", AVISO_AGENDA),
+    ("diccionario", "instalacion"): ("opcion", "liviana", INSTALACION),
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")
@@ -170,7 +200,7 @@ class Configuracion:
         cp = self._nuevo_parser()
         if self.archivo.exists():
             try:
-                cp.read(self.archivo, encoding="utf-8")
+                cp.read(self.archivo, encoding="utf-8-sig")  # -sig: también si el Bloc de notas puso BOM
             except configparser.Error:
                 log.exception("config.ini dañado; se usan valores por defecto")
                 cp = self._nuevo_parser()

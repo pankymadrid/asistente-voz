@@ -25,6 +25,13 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **Bibliotecas de ejecución de GCC** (dentro de Vosk). De la Free Software Foundation. GPL 3 con la excepción de biblioteca de ejecución de GCC.
 - **requests, urllib3, idna, charset-normalizer, certifi, tqdm, srt, websockets, cffi, pycparser, colorama y numpy.** De sus respectivos autores. Licencias MIT, BSD, Apache 2.0 y MPL 2.0; ver la carpeta licencias.
 
+- **dateparser** (desde 0.2.3), de Scrapinghub y colaboradores. BSD. Con python-dateutil (Apache 2.0 y BSD),
+  pytz (MIT), regex de Matthew Barnett (Apache 2.0), tzlocal de Lennart Regebro (MIT) y tzdata (Apache 2.0).
+- **Wikcionario en español** (desde 0.2.3). Los significados de las palabras vienen de
+  https://es.wiktionary.org, escritos por sus colaboradores, con licencia CC BY-SA 4.0.
+- **Feriados de Chile** (desde 0.2.3): calculados por el proyecto según las leyes chilenas
+  (entre ellas la Ley 19.668 de feriados trasladables).
+
 ## Herramientas para armar el instalador y el paquete (desde la versión 0.2.1)
 
 - **PyInstaller.** Del equipo de PyInstaller. GPL 2 o posterior con excepción para el bootloader.
@@ -47,6 +54,11 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 
 - **Chasquidos de dedos provisorios** (sonidos/chasquidos). Generados por el proyecto con Python. GPL 2 o posterior. Se reemplazarán por grabaciones de Punky; su licencia y crédito se anotarán aquí.
 - **Pitidos suaves y claros.** Generados por el proyecto con fórmulas matemáticas. GPL 2 o posterior.
+- **Canto provisorio** (sonidos/canto, desde 0.2.3). Dos melodías originales generadas por el proyecto. GPL 2 o posterior. Se reemplazarán más adelante.
+
+## Textos de entretención (desde la versión 0.2.3)
+
+Los chistes (chistes.ini), el manifiesto (manifiesto.txt) y las recetas (recetas.ini) los escribió el proyecto. Son **provisorios** y GPL 2 o posterior. No se copió ningún chiste, letra ni grabación de nadie.
 
 ## Voces
 

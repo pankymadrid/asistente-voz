@@ -61,18 +61,22 @@ class VozVisible(Voz):
 def modo_texto(nucleo):
     nucleo.decir("Asistente listo, modo texto. Escribe una orden y aprieta Enter.")
     nucleo.al_salir = lambda: None
+    if sys.stdin is not None and not sys.stdin.isatty():
+        # Órdenes desde un archivo: se leen en UTF-8 (con o sin BOM), no en la codificación antigua de Windows.
+        try:
+            sys.stdin.reconfigure(encoding="utf-8-sig", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if not nucleo.acciones.simular:  # avisos de la agenda también en el modo texto
+        import threading
+
+        threading.Thread(target=nucleo._vigilar_agenda, daemon=True, name="agenda").start()
     while not nucleo.terminado.is_set():
         try:
             linea = input()
         except (EOFError, KeyboardInterrupt):
             break
-        linea = linea.replace("﻿", "").strip()
-        if nucleo.pendiente is not None and linea.lower() in PALABRAS_CONFIRMAR:
-            nucleo.confirmar()
-        elif nucleo.pendiente is not None and linea.lower() in PALABRAS_CANCELAR:
-            nucleo.cancelar()
-        else:
-            nucleo.procesar_texto(linea)
+        nucleo.procesar_escrito(linea)  # "sí" y "no" responden la pregunta; lo demás es una orden
     nucleo.voz.esperar(3)
 
 

@@ -12,12 +12,16 @@ import datetime
 import difflib
 import logging
 import os
+import re
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import lectura
+from . import agenda as agenda_mod
+from . import atajos, calculadora, diccionario, entretencion, fechas, lectura
+from . import entender as entender_mod
 from .configuracion import TECLAS
 from .entender import normalizar
 
@@ -196,6 +200,8 @@ class Acciones:
         self._programas = None
         self._programas_hora = 0
         self.autorizado = False  # True si ya se confirmó con la contraseña del equipo
+        self._recomendacion = 0       # qué parte de las recomendaciones toca leer
+        self._recomendacion_hora = 0
 
     @property
     def config(self):
@@ -308,7 +314,7 @@ class Acciones:
 
     def accion_ayuda(self, intencion, confirmado):
         tecla = TECLAS[self.config.get("teclado", "tecla")]
-        ordenes = ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes if o.nivel < 4)
+        ordenes = ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes if o.nivel < 4 and o.ayuda)
         return Resultado(respuesta=(
             f"Para hablarme, toca dos veces {tecla} y mantenlo apretado mientras hablas. "
             f"Un toque me calla. Puedes decir: {ordenes}."))
@@ -335,7 +341,7 @@ class Acciones:
         return Resultado(confirmacion="Abriendo la configuración.")
 
     def accion_salir(self, intencion, confirmado):
-        return Resultado(respuesta="Hasta luego.", salir=True)
+        return Resultado(respuesta=self.nucleo.despedida(), salir=True)
 
     def carpetas_personales(self):
         return [carpeta_windows(n) for n in CARPETAS_WINDOWS]
@@ -418,6 +424,236 @@ class Acciones:
 
         self._hacer("abrir", destino, lambda: abrir_con_sistema(destino))
         return Resultado(confirmacion=f"Abriendo {bonito}.")
+
+    # ---------------------------------------------------------- nuevas en 0.2.3
+
+    def accion_fecha(self, intencion, confirmado):
+        respuesta = fechas.responder(intencion.texto)
+        if respuesta is None:
+            return Resultado(error="No entendí la fecha. Prueba, por ejemplo: qué día cae el 20 de diciembre.")
+        return Resultado(respuesta=respuesta)
+
+    def accion_calcular(self, intencion, confirmado):
+        respuesta = calculadora.responder(intencion.texto)
+        if respuesta is None:
+            return Resultado(error="No entendí la cuenta. Prueba, por ejemplo: cuánto es 25 por 4.")
+        return Resultado(respuesta=respuesta)
+
+    # Agenda.
+
+    @property
+    def agenda(self):
+        return self.nucleo.agenda
+
+    def accion_agenda_nueva(self, intencion, confirmado):
+        nuevo = agenda_mod.interpretar_nuevo(intencion.texto)
+        if nuevo is None:
+            # "agenda de mañana" no es para anotar, es para consultar.
+            if entender_mod._es_consulta_agenda(intencion.texto) or \
+                    normalizar(intencion.parametro).startswith(("de ", "para ")):
+                consulta = agenda_mod.rango_consulta(intencion.texto)
+                if consulta:
+                    return self._leer_agenda(consulta)
+            return Resultado(error="No entendí qué anotar o cuándo. Prueba, por ejemplo: "
+                                   "recuérdame el martes a las 10 ir al médico.")
+        titulo, inicio, todo_el_dia = nuevo
+        evento = None
+
+        def hacer():
+            nonlocal evento
+            evento = self.agenda.agregar(titulo, inicio, todo_el_dia)
+
+        self._hacer("agenda_nueva", f"{titulo} {inicio:%Y-%m-%d %H:%M}", hacer)
+        descripcion = agenda_mod.decir_evento(evento) if evento else titulo
+        extra = " Te aviso a las 9 de la mañana de ese día." if todo_el_dia else ""
+        return Resultado(respuesta=f"Anoté: {descripcion}.{extra} Si quedó mal, di: borra el último evento.")
+
+    def _leer_agenda(self, consulta):
+        desde, hasta, nombre = consulta
+        eventos = self.agenda.entre(datetime.datetime.combine(desde, datetime.time()),
+                                    datetime.datetime.combine(hasta, datetime.time()))
+        if not eventos:
+            return Resultado(respuesta=f"No tienes nada anotado para {nombre}.")
+        un_dia = (hasta - desde).days == 1
+        partes = [agenda_mod.decir_evento(e, con_fecha=not un_dia) for e in eventos]
+        cuantos = "un evento" if len(eventos) == 1 else f"{len(eventos)} eventos"
+        return Resultado(respuesta=f"Para {nombre} tienes {cuantos}: " + "; ".join(partes) + ".")
+
+    def accion_agenda_consulta(self, intencion, confirmado):
+        consulta = agenda_mod.rango_consulta(intencion.texto)
+        if consulta is None:
+            hoy = datetime.date.today()
+            consulta = (hoy, hoy + datetime.timedelta(days=1), "hoy")
+        return self._leer_agenda(consulta)
+
+    def accion_agenda_proximo(self, intencion, confirmado):
+        e = self.agenda.proximo()
+        if e is None:
+            return Resultado(respuesta="No tienes eventos próximos en la agenda.")
+        return Resultado(respuesta=f"Tu próximo evento: {agenda_mod.decir_evento(e)}.")
+
+    def accion_agenda_mover(self, intencion, confirmado):
+        # "ir al médico al jueves a las 11": el nombre del evento y la nueva fecha se
+        # separan en algún "al", "para" o "a". Se prueba cada corte y se elige el que
+        # deja el nombre más parecido a un evento y una fecha u hora que se entiende.
+        trozos = normalizar(intencion.parametro).split()
+        mejor = None
+        for i, palabra in enumerate(trozos):
+            if palabra not in ("al", "para", "a") or i == 0:
+                continue
+            nombre, cuando = " ".join(trozos[:i]), " ".join(trozos[i:])
+            evento, puntaje = self.agenda.parecido(nombre)
+            if evento is None or puntaje < 0.6:
+                continue
+            fecha, resto = fechas.buscar(cuando)
+            hora, _ = fechas.buscar_hora(resto if fecha else cuando)
+            if (fecha or hora) and (mejor is None or puntaje > mejor[0]):
+                mejor = (puntaje, evento, fecha, hora)
+        if mejor is None:
+            if not self.agenda.eventos:
+                return Resultado(error="Tu agenda está vacía.")
+            return Resultado(error="No entendí qué evento ni para cuándo. Di, por ejemplo: "
+                                   "mueve ir al médico al jueves a las 11.")
+        _, evento, fecha, hora = mejor
+        anterior = evento.inicio
+        nueva_fecha = fecha or anterior.date()
+        nueva_hora = hora or anterior.time()
+        inicio = datetime.datetime.combine(nueva_fecha, nueva_hora)
+        todo_el_dia = evento.get("todo_el_dia") and hora is None
+        self._hacer("agenda_mover", f"{evento.titulo} {inicio:%Y-%m-%d %H:%M}",
+                    lambda: self.agenda.mover(evento, inicio, todo_el_dia))
+        movido = agenda_mod.Evento(evento, inicio=inicio.isoformat(timespec="minutes"), todo_el_dia=todo_el_dia)
+        return Resultado(respuesta=f"Listo, lo cambié: {agenda_mod.decir_evento(movido)}.")
+
+    def _evento_a_borrar(self, intencion):
+        if intencion.orden.accion == "agenda_borrar_ultimo":
+            return self.agenda.ultimo_creado()
+        return self.agenda.buscar_titulo(intencion.parametro)
+
+    def pregunta_agenda_borrar(self, intencion):
+        e = self._evento_a_borrar(intencion)
+        if e is None:
+            return None  # no hay qué borrar: accion_agenda_borrar avisa sin preguntar
+        return f"¿Borro de la agenda: {agenda_mod.decir_evento(e)}?"
+
+    pregunta_agenda_borrar_ultimo = pregunta_agenda_borrar
+
+    def accion_agenda_borrar(self, intencion, confirmado):
+        e = self._evento_a_borrar(intencion)
+        if e is None:
+            return Resultado(error="No encontré ese evento en tu agenda.")
+        self._hacer("agenda_borrar", e.titulo, lambda: self.agenda.borrar(e))
+        return Resultado(confirmacion=f"Borré: {e.titulo}.", importante=True)
+
+    accion_agenda_borrar_ultimo = accion_agenda_borrar
+
+    def accion_agenda_exportar(self, intencion, confirmado):
+        carpeta = Path(carpeta_windows("Documents")) / "Asistente de voz"
+        ruta = carpeta / "agenda.ics"
+
+        def hacer():
+            carpeta.mkdir(parents=True, exist_ok=True)
+            self.agenda.exportar_ics(ruta)
+
+        self._hacer("agenda_exportar", str(ruta), hacer)
+        return Resultado(confirmacion=f"Guardé la agenda en Documentos, carpeta Asistente de voz, archivo "
+                                      f"agenda punto ics, con {len(self.agenda.eventos)} eventos.",
+                         importante=True)
+
+    # Diccionario.
+
+    def puede_sin_internet(self, orden):
+        """Algunas órdenes con internet funcionan sin él si está la versión completa."""
+        return orden.accion == "diccionario" and diccionario.diccionario_local() is not None
+
+    def accion_diccionario(self, intencion, confirmado):
+        palabra = diccionario.limpiar_palabra(intencion.parametro)
+        if not palabra:
+            return Resultado(error="¿Qué palabra busco? Di, por ejemplo: qué significa zapallo.")
+        if self.simular:
+            self.anotado.append(("diccionario", palabra))
+            return Resultado(respuesta=f"En modo de prueba no busco {palabra} en el diccionario.")
+        try:
+            return Resultado(respuesta=diccionario.responder(palabra))
+        except diccionario.SinConexion:
+            return Resultado(error="No pude conectarme con el diccionario de internet. Inténtalo más tarde.")
+
+    # Entretención.
+
+    @property
+    def entretencion(self):
+        return self.nucleo.entretencion
+
+    def accion_chiste(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.chiste())
+
+    def accion_chiste_negro(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.chiste(negro=True))
+
+    def accion_manifiesto(self, intencion, confirmado):
+        return Resultado(respuesta=entretencion.leer_manifiesto())
+
+    def accion_receta(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.receta_nueva())
+
+    def accion_ingredientes(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.ingredientes())
+
+    def accion_paso(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.siguiente_paso())
+
+    def accion_repite_paso(self, intencion, confirmado):
+        return Resultado(respuesta=self.entretencion.repetir_paso())
+
+    def accion_cantar(self, intencion, confirmado):
+        frase, audio = self.entretencion.cantar()
+        if audio is not None:
+            # Primero habla, después suena el audio (para que no se pisen).
+            def tocar():
+                self.nucleo.sonidos.tocar_archivo(audio)
+            self._hacer("cantar", audio.name, lambda: threading.Timer(2.5, tocar).start())
+        return Resultado(respuesta=frase)
+
+    def accion_musica(self, intencion, confirmado):
+        return Resultado(respuesta=entretencion.MENCION_MUSICA + " Y si me pides que cante, te advierto que "
+                                                                 "no soy muy bueno.")
+
+    # Atajos, consola y ayuda.
+
+    def recomendaciones(self):
+        """Control derecho + R: un resumen corto; cada vez que se aprieta otra vez, lee más."""
+        ahora = time.time()
+        if ahora - self._recomendacion_hora > 90:
+            self._recomendacion = 0
+        self._recomendacion_hora = ahora
+        tecla = TECLAS[self.config.get("teclado", "tecla")]
+        paginas = [
+            f"Recomendaciones. Para hablarme, toca dos veces {tecla} y mantenlo apretado mientras hablas; "
+            f"un toque me calla. Atajos: " + "; ".join(atajos.describir(self.config, tecla)) +
+            f". Para escuchar más, aprieta otra vez {tecla} más R.",
+            "Órdenes: " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
+                                    if o.nivel < 4 and o.ayuda) + ".",
+            "Más ideas: pregúntame qué día cae una fecha, cuántos días faltan para navidad o cuándo es el "
+            "próximo feriado. Anota en la agenda diciendo recuérdame, y qué y cuándo. Pide una receta, un "
+            "chiste, o qué significa una palabra. Si no te entiendo, abre la consola con "
+            f"{tecla} más F12 y escribe la orden. Es lo último; si aprietas otra vez, empiezo de nuevo.",
+        ]
+        texto = paginas[self._recomendacion % len(paginas)]
+        self._recomendacion += 1
+        return texto
+
+    def accion_recomendaciones(self, intencion, confirmado):
+        self._recomendacion = 0
+        self._recomendacion_hora = 0
+        return Resultado(respuesta=self.recomendaciones())
+
+    def accion_consola(self, intencion, confirmado):
+        self._hacer("consola", "", self.nucleo.al_abrir_consola)
+        return Resultado()
+
+    def accion_ayuda_contacto(self, intencion, confirmado):
+        self._hacer("ayuda_contacto", "", self.nucleo.al_abrir_ayuda)
+        return Resultado(confirmacion="Abriendo ayuda y contacto.")
 
     # ---------------------------------------------------------- nivel 3
 
