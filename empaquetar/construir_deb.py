@@ -94,6 +94,8 @@ FIN
 exit 0
 """
 
+# 0.2.7: el paquete NUNCA toca los datos personales (~/.config/kuruf), ni con "apt remove" ni con
+# "apt purge": no hay postrm, y dpkg no borra nada de las carpetas personales. Lo dice el LEEME.
 PRERM = """#!/bin/sh
 set -e
 # Borra los archivos que Python crea al ejecutarse como superusuario.
@@ -305,27 +307,77 @@ INSTALAR_SH = r"""#!/bin/sh
 # speech-dispatcher (spd-say) o espeak-ng, explica cada paso y pide la contraseña
 # de superusuario con pkexec para instalar el paquete .deb.
 # Si Orca está funcionando, no habla con otra voz: Orca ya lee lo que se escribe aquí.
+# 0.2.7: si no funciona ninguna voz, avisa con pitidos. Todo queda anotado en el registro
+# ~/kuruf-instalador.log. Desde un pendrive de Windows (FAT32, exFAT o NTFS) el doble clic
+# muchas veces no funciona; la alternativa es la terminal (Control + Alt + T):
+#     bash /media/*/*/instalar-asistente.sh
 
 cd "$(dirname "$0")" || exit 1
 CARPETA=$(pwd)
 DEB=$(ls kuruf_*_amd64.deb 2>/dev/null | sort | tail -n 1)
 ULTIMO=""
+VOZ=""
+REGISTRO="${HOME:-/tmp}/kuruf-instalador.log"
+
+anotar() {
+    printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$1" >> "$REGISTRO" 2>/dev/null
+}
+
+# Un pitido: con el sistema de sonido si se puede; si no, el timbre de la terminal.
+pitido() {
+    for sonido in /usr/share/sounds/freedesktop/stereo/bell.oga \
+                  /usr/share/sounds/freedesktop/stereo/complete.oga; do
+        if [ -f "$sonido" ] && command -v paplay >/dev/null 2>&1; then
+            paplay "$sonido" 2>/dev/null && return
+        fi
+    done
+    if command -v canberra-gtk-play >/dev/null 2>&1; then
+        canberra-gtk-play -i bell 2>/dev/null && return
+    fi
+    printf '\a'
+}
+
+# Tres pitidos: "no hay voz". Se repiten en cada mensaje importante.
+pitidos() {
+    pitido; sleep 0.3; pitido; sleep 0.3; pitido
+}
+
+hablar_con() {
+    case "$1" in
+        spd-say) spd-say -w -l es -- "$2" 2>/dev/null ;;
+        espeak-ng) espeak-ng -v es -- "$2" 2>/dev/null ;;
+        espeak) espeak -v es -- "$2" 2>/dev/null ;;
+        *) return 1 ;;
+    esac
+}
 
 decir() {
     ULTIMO="$1"
     printf '\n%s\n' "$1"
+    anotar "DICE: $1"
     if pgrep -x orca >/dev/null 2>&1; then
         return
     fi
-    if command -v spd-say >/dev/null 2>&1; then
-        spd-say -w -l es -- "$1" 2>/dev/null && return
+    # La primera vez se prueba cada voz, en orden; después se usa la que funcionó.
+    if [ -z "$VOZ" ]; then
+        for voz in spd-say espeak-ng espeak; do
+            if command -v "$voz" >/dev/null 2>&1 && hablar_con "$voz" "$1"; then
+                VOZ="$voz"
+                anotar "Voz: $voz"
+                return
+            fi
+        done
+        VOZ="ninguna"
+        anotar "No funciona ninguna voz (spd-say, espeak-ng ni espeak). Aviso con pitidos."
+        printf '\nNo encontré ninguna voz. Te aviso con pitidos. El registro está en %s\n' "$REGISTRO"
+        pitidos
+        return
     fi
-    if command -v espeak-ng >/dev/null 2>&1; then
-        espeak-ng -v es -- "$1" 2>/dev/null && return
+    if [ "$VOZ" = "ninguna" ]; then
+        pitido
+        return
     fi
-    if command -v espeak >/dev/null 2>&1; then
-        espeak -v es -- "$1" 2>/dev/null
-    fi
+    hablar_con "$VOZ" "$1" || pitido
 }
 
 # preguntar "texto": devuelve 0 si la respuesta es sí.
@@ -343,9 +395,15 @@ preguntar() {
 
 terminar() {
     decir "$1 Aprieta Enter para cerrar esta ventana."
+    if [ "$VOZ" = "ninguna" ] && [ "${2:-0}" -ne 0 ]; then
+        pitidos
+    fi
+    anotar "Fin, código ${2:-0}"
     read -r _
     exit "${2:-0}"
 }
+
+anotar "Inicio del instalador en: $CARPETA"
 
 decir "Bienvenida al instalador de Kuruf, el asistente de voz accesible, para Debian 13. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
 
@@ -377,6 +435,7 @@ else
     resultado=$?
 fi
 
+anotar "apt-get install terminó con código $resultado"
 if [ "$resultado" -ne 0 ]; then
     terminar "No se pudo instalar. Puede ser la contraseña, o que no hay internet. Puedes volver a intentarlo, o usar el comando que está en el archivo LEEME punto t x t." 1
 fi
@@ -397,7 +456,13 @@ fi
 terminar "Terminé."
 """
 
-INSTALAR_DESKTOP = """[Desktop Entry]
+INSTALAR_DESKTOP = """# Si el doble clic no funciona (pasa en pendrives formateados para Windows,
+# porque Linux no da permiso para ejecutar ahí), usa la terminal:
+# aprieta Control + Alt + T y escribe:
+#     bash /media/*/*/instalar-asistente.sh
+# Si la carpeta está más adentro del pendrive, escribe:
+#     bash "$(find /media -name instalar-asistente.sh | head -n 1)"
+[Desktop Entry]
 Type=Application
 Name=Instalar Kuruf
 Comment=Instala Kuruf, el asistente de voz accesible (habla desde el inicio)
@@ -418,12 +483,30 @@ CÓMO INSTALAR
    superusuario (la de administrador).
    - Si el escritorio pregunta si confías en el lanzador, elige "Confiar y lanzar".
    - Si pregunta qué hacer con el archivo, elige "Ejecutar en una terminal".
-   - Si no se abre, usa el comando de respaldo de más abajo.
+   - Si no se abre, usa la terminal (lo de abajo).
 3. Hace falta internet: Debian baja algunas piezas que Kuruf necesita.
 4. Si ya tenías instalado el "Asistente de voz" (paquete asistente-voz), Kuruf lo
    reemplaza y copia tu configuración la primera vez que se abre.
 
-COMANDO DE RESPALDO, POR TERMINAL
+SI EL DOBLE CLIC NO FUNCIONA (LO MÁS SIMPLE)
+En un pendrive formateado para Windows (FAT32, exFAT o NTFS), Linux muchas veces
+no deja abrir el instalador con doble clic. Entonces:
+1. Copia estos archivos directamente en el pendrive, no dentro de otra carpeta.
+2. Aprieta Control + Alt + T: se abre la terminal.
+3. Escribe esto, con los asteriscos, y aprieta Enter:
+
+    bash /media/*/*/instalar-asistente.sh
+
+   Los asteriscos reemplazan tu nombre de usuario y el nombre del pendrive:
+   no hace falta saberlos, y funciona aunque tengan espacios.
+Si dejaste los archivos dentro de una carpeta del pendrive, escribe en cambio:
+
+    bash "$(find /media -name instalar-asistente.sh | head -n 1)"
+
+Si no se escucha ninguna voz, el instalador avisa con tres pitidos y anota todo
+en el archivo kuruf-instalador.log, en tu carpeta personal.
+
+OTRO COMANDO DE RESPALDO, SIN EL INSTALADOR QUE HABLA
 Abre una terminal en esta carpeta (clic derecho en la carpeta, "Abrir en una
 terminal") y escribe:
 
@@ -446,6 +529,13 @@ DESPUÉS DE INSTALAR
   xclip (para leer lo marcado y lo copiado). Al primer inicio, si no hay lector
   de pantalla funcionando, Kuruf ofrece activar Orca.
 - La tecla para hablar funciona en sesiones X11 (Cinnamon, XFCE), no en Wayland.
+
+DESINSTALAR
+- Escribe en la terminal: sudo apt remove kuruf
+- Tus datos personales (configuración, agenda y nombre) quedan en la carpeta
+  ~/.config/kuruf, por si vuelves a instalar Kuruf. Ni "apt remove" ni
+  "apt purge" los borran: purge solo borra archivos del sistema, nunca los de
+  tu carpeta personal. Si quieres borrarlos tú, escribe: rm -r ~/.config/kuruf
 """
 
 

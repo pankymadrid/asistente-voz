@@ -4,7 +4,7 @@ Kuruf es un asistente de voz en español (y desde la 0.2.4 también en inglés),
 Funciona con NVDA en Windows y con Orca en Linux, solo con teclado y voz, y **sin enviar tu voz a internet**:
 la voz se convierte en texto dentro de tu computador, con Vosk.
 
-Versión actual: **0.2.6** (en pruebas).
+Versión actual: **0.2.7** (en pruebas).
 
 ## El nombre: Kuruf (provisorio)
 
@@ -59,18 +59,24 @@ calendarios (Google Calendar, Outlook, iCloud y CalDAV), bolsa, sismos, transpor
 
 ## Instalar
 
-- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.6-instalador.exe` y ábrelo con doble clic.
+- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.7-instalador.exe` y ábrelo con doble clic.
   Es un solo archivo que lo trae todo (programa, Python, reconocimiento de voz, sonidos y NVDA); no hace falta
   instalar nada antes. El instalador habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
   "Más información" y luego "Ejecutar de todas formas".
   Si ya tenías el "Asistente de voz" (0.2.4 o anterior), el instalador lo actualiza: no quedan dos programas,
   y la primera vez Kuruf copia tu configuración desde `%APPDATA%\AsistenteVoz` a `%APPDATA%\Kuruf` (la carpeta
   vieja no se borra: puedes borrarla a mano).
-- **Windows portable (pendrive):** descomprime `Kuruf-0.2.6-portable.zip` en el pendrive y abre
+- **Windows portable (pendrive):** descomprime `Kuruf-0.2.7-portable.zip` en el pendrive y abre
   `Kuruf.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
   borra la carpeta.
 - **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete
-  `kuruf_0.2.6-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
+  `kuruf_0.2.7-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
+  Si el doble clic no funciona desde el pendrive, aprieta Control + Alt + T y escribe
+  `bash /media/*/*/instalar-asistente.sh` (ver el LEEME.txt de la carpeta).
+
+**Desinstalar sin perder tus datos (desde 0.2.7):** el desinstalador de Windows pregunta si borrar tus datos, con
+"No" elegido; en modo silencioso nunca los borra. En Linux, `sudo apt remove kuruf` (y también `purge`) deja
+`~/.config/kuruf` intacta.
 
 ## Probar desde el código
 
@@ -93,7 +99,7 @@ Para probar sin micrófono: `iniciar-modo-texto.bat`. Pruebas automáticas:
 - PRIVACIDAD.md: qué datos usa y dónde quedan (casi todo queda en tu equipo).
 - PERMISOS.txt: qué puede hacer en tu computador.
 - LICENCIAS.md y CREDITOS.md: licencias y agradecimientos.
-- version-0.2.6.md: lo nuevo de esta versión.
+- version-0.2.7.md y version-0.2.6.md: lo nuevo de las últimas versiones.
 
 ## Licencia
 

@@ -80,7 +80,7 @@ def nucleo_dictado(texto, editable=True, ajustes=None):
 
 class PruebaVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "0.2.6")
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 6))
 
 
 # ====================================================================== dictado

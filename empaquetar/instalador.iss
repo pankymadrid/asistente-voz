@@ -305,6 +305,8 @@ en.CodigoMalo=The thank-you code is not valid. Kuruf was installed anyway; you c
 ; ---- Desinstalar.
 es.BorrarDatos=¿Quieres borrar también tus datos personales guardados? Son la configuración, tu nombre y el registro de donante, si los diste. Si eliges No, quedan guardados por si vuelves a instalar Kuruf.
 en.BorrarDatos=Do you also want to delete your saved personal data? It is the settings, your name and the donor registration, if you gave them. If you choose No, they are kept in case you install Kuruf again.
+es.TeclasConservar=Para conservar tus datos, aprieta Enter o la letra N. Para borrarlos, aprieta la letra S.
+en.TeclasConservar=To keep your data, press Enter or the letter N. To delete it, press the letter Y.
 
 [Code]
 const
@@ -1065,6 +1067,12 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  { 0.2.7: en la instalación silenciosa (/SILENT o /VERYSILENT) nadie puede marcar las casillas:
+    antes el aviso de la licencia quedaba esperando en una ventana oculta y la instalación no
+    terminaba nunca. En silencio se sigue sin preguntar y sin abrir NVDA ni el Narrador
+    (igual que Inno Setup hace con su propia página de licencia). }
+  if WizardSilent then
+    exit;
   if CurPageID = PaginaSinLector.ID then
   begin
     if (OpcionNvda <> nil) and OpcionNvda.Checked then
@@ -1151,9 +1159,23 @@ begin
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Kuruf');
   RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run',
     'AsistenteVozAccesible');
-  { Solo se ofrece borrar los datos de Kuruf. La carpeta vieja (AsistenteVoz), si existe, no se toca. }
+  { Solo se ofrece borrar los datos de Kuruf. La carpeta vieja (AsistenteVoz), si existe, no se toca.
+    0.2.7: en modo silencioso (/SILENT o /VERYSILENT) NUNCA se borran los datos ni se pregunta:
+    con /SUPPRESSMSGBOXES Inno Setup contestaba solo la pregunta y borraba la carpeta. Solo se borran
+    si la persona elige "Sí" en la pregunta del desinstalador normal, que empieza en "No". }
+  if UninstallSilent then
+    exit;
   Datos := ExpandConstant('{userappdata}\Kuruf');
-  if DirExists(Datos) then
-    if MsgBox(Msg('BorrarDatos'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
-      DelTree(Datos, True, True, True);
+  if not DirExists(Datos) then
+    exit;
+  { La pregunta se dice en voz alta con la voz de Windows, salvo que NVDA ya esté leyendo la ventana.
+    (En el desinstalador no está nvdaControllerClient.dll: solo va dentro del instalador.) }
+  if not ProcesoActivo('nvda.exe') then
+  begin
+    IniciarVoz;
+    DecirConSapi(Msg('BorrarDatos') + ' ' + Msg('TeclasConservar'), True, False);
+  end;
+  if MsgBox(Msg('BorrarDatos'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    DelTree(Datos, True, True, True);
+  DecirConSapi('', True, False);
 end;
