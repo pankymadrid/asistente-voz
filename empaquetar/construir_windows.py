@@ -50,7 +50,7 @@ DATOS = ["ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md", "LICENCIAS.md"
          "chistes.ini", "recetas.ini", "manifiesto.txt",
          # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
          "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
-CARPETAS = ["sonidos", "licencias", "lib", "modelos", "iconos"]
+CARPETAS = ["sonidos", "licencias", "lib", "modelos", "iconos", "diccionarios"]  # 0.2.8: diccionarios
 PROHIBIDOS = ("-asio", "clave-privada", "claves-privadas")
 
 

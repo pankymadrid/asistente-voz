@@ -15,9 +15,10 @@ PNG y los .ico se escriben a mano (zlib y struct).
 Deja en la carpeta iconos:
   kuruf-negra.png      K negra sobre transparente, 256 px (para fondos claros).
   kuruf-blanca.png     K blanca sobre transparente, 256 px (fondos oscuros y alto contraste).
-  kuruf-NN.png         K negra con borde blanco fino, en 16, 20, 24, 32, 48, 64, 128 y 256 px
-                       (Linux: ícono de la aplicación).
-  kuruf.ico            K negra con borde blanco, todos los tamaños: .exe, instalador y accesos directos.
+  kuruf-NN.png         0.2.8: K blanca gruesa sobre un cuadrado morado oscuro con borde claro,
+                       en 16, 20, 24, 32, 48, 64, 128 y 256 px (Linux: ícono de la aplicación).
+  kuruf.ico            0.2.8: el mismo diseño, todos los tamaños: .exe, instalador y accesos directos.
+  kuruf-borde.ico      El diseño anterior (K negra con borde blanco), por si se quiere volver a él.
   kuruf-negra.ico      K negra sin borde (bandeja con tema claro).
   kuruf-blanca.ico     K blanca sin borde (bandeja con tema oscuro o alto contraste).
 """
@@ -40,6 +41,45 @@ FIGURAS = (PALO, BRAZO_ARRIBA, BRAZO_ABAJO)
 
 NEGRO = (0, 0, 0)
 BLANCO = (255, 255, 255)
+MORADO = (26, 8, 48)        # 0.2.8: el mismo fondo de las ventanas de Kuruf
+BORDE_CLARO = (215, 200, 255)
+
+
+def placa(tamano, muestras=8):
+    """0.2.8: K blanca gruesa sobre un cuadrado redondeado morado oscuro con borde claro.
+    Contraste de la K blanca sobre el morado: más de 17 a 1."""
+    paso = 1.0 / (tamano * muestras)
+    c = (np.arange(tamano * muestras) + 0.5) * paso
+    px, py = np.meshgrid(c, c)
+    radio = 0.18
+
+    def cuadrado(margen):
+        # Distancia a un cuadrado redondeado (negativa dentro).
+        qx = np.abs(px - 0.5) - (0.5 - margen - radio)
+        qy = np.abs(py - 0.5) - (0.5 - margen - radio)
+        fuera = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - radio
+        return fuera <= 0
+
+    def promedio(m):
+        return m.reshape(tamano, muestras, tamano, muestras).mean(axis=(1, 3))
+
+    grosor_borde = max(1.0 / tamano, 0.045)
+    exterior = promedio(cuadrado(0.0))
+    interior = promedio(cuadrado(grosor_borde))
+    # La K un poco más chica (cabe dentro del borde) y más gruesa.
+    escala, centro = 0.74, 0.5
+    kx, ky = (px - centro) / escala + centro, (py - centro) / escala + centro
+    dentro = np.zeros(px.shape, dtype=bool)
+    engrosar = max(0.6 / tamano, 0.025)
+    for figura in FIGURAS:
+        dentro |= _dentro(kx, ky, figura, engrosar)
+    k = promedio(dentro) * interior
+    rgba = np.zeros((tamano, tamano, 4))
+    for i in range(3):
+        rgba[..., i] = (BORDE_CLARO[i] * (exterior - interior) + MORADO[i] * (interior - k)
+                        + BLANCO[i] * k) / np.maximum(exterior, 1e-9)
+    rgba[..., 3] = exterior * 255
+    return np.clip(np.rint(rgba), 0, 255).astype(np.uint8)
 
 
 def _dentro(px, py, figura, crecer=0.0):
@@ -136,9 +176,11 @@ def crear(carpeta=ICONOS):
     (carpeta / "kuruf-negra.png").write_bytes(png(imagen(256, NEGRO)))
     (carpeta / "kuruf-blanca.png").write_bytes(png(imagen(256, BLANCO)))
     con_borde = {t: imagen(t, NEGRO, BLANCO) for t in TAMANOS}
-    for t, rgba in con_borde.items():
+    (carpeta / "kuruf-borde.ico").write_bytes(ico(con_borde))
+    placas = {t: placa(t) for t in TAMANOS}  # 0.2.8: diseño para baja visión
+    for t, rgba in placas.items():
         (carpeta / f"kuruf-{t}.png").write_bytes(png(rgba))
-    (carpeta / "kuruf.ico").write_bytes(ico(con_borde))
+    (carpeta / "kuruf.ico").write_bytes(ico(placas))
     bandeja = (16, 20, 24, 32, 48, 64)
     (carpeta / "kuruf-negra.ico").write_bytes(ico({t: imagen(t, NEGRO) for t in bandeja}))
     (carpeta / "kuruf-blanca.ico").write_bytes(ico({t: imagen(t, BLANCO) for t in bandeja}))

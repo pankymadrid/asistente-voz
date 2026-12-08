@@ -113,61 +113,8 @@ def repositorio():
 
 # ------------------------------------------------------------------ consola
 
-class Consola(wx.Dialog):
-    """Escribir una orden al asistente: lo mismo que se le diría por voz.
-
-    Enter ejecuta y Escape cierra. Las respuestas quedan en una lista que se
-    puede leer con las flechas. No es modal: el asistente sigue funcionando.
-    """
-
-    def __init__(self, padre, nucleo):
-        super().__init__(padre, title=t("consola.titulo"),
-                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        self.nucleo = nucleo
-        panel = wx.Panel(self)
-        s = wx.BoxSizer(wx.VERTICAL)
-        _texto(panel, s, t("consola.explicacion"))
-        _texto(panel, s, t("consola.orden"))
-        self.orden = _agregar(s, wx.TextCtrl(panel, style=wx.TE_PROCESS_ENTER, size=(ANCHO, -1)))
-        _texto(panel, s, t("consola.respuestas"))
-        self.respuestas = _agregar(s, wx.TextCtrl(
-            panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2, size=(ANCHO, 160)))
-        _botones_aceptar(panel, s, solo_cerrar=True)
-        self.orden.Bind(wx.EVT_TEXT_ENTER, self._enviar)
-        self.Bind(wx.EVT_CHAR_HOOK, self._tecla)
-        self.Bind(wx.EVT_BUTTON, lambda e: self.Close(), id=wx.ID_CANCEL)
-        self.Bind(wx.EVT_CLOSE, self._cerrar)
-        nucleo.oyentes_decir.append(self._oir)
-        _terminar(self, panel, s, nucleo.config)
-        self.orden.SetFocus()
-
-    def _tecla(self, evento):
-        if evento.GetKeyCode() == wx.WXK_ESCAPE:
-            self.Close()
-            return
-        evento.Skip()
-
-    def _enviar(self, evento):
-        texto = self.orden.GetValue().strip()
-        if not texto:
-            return
-        self.orden.SetValue("")
-        self.respuestas.AppendText(t("consola.tu", texto=texto) + "\n")
-        self.nucleo.enviar("escrito", texto)
-
-    def _oir(self, texto):
-        wx.CallAfter(self._agregar_respuesta, texto)
-
-    def _agregar_respuesta(self, texto):
-        if self:
-            self.respuestas.AppendText(t("consola.asistente", texto=texto) + "\n")
-
-    def _cerrar(self, evento):
-        try:
-            self.nucleo.oyentes_decir.remove(self._oir)
-        except ValueError:
-            pass
-        self.Destroy()
+# 0.2.8: la consola se rehízo y está en consola.py.
+from .consola import Consola  # noqa: E402,F401
 
 
 # ------------------------------------------------------------------ cerrar

@@ -45,7 +45,7 @@ ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.m
             "chistes.ini", "recetas.ini", "manifiesto.txt",
             # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
             "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
-CARPETAS = ["asistente", "sonidos", "licencias", "modelos", "iconos"]
+CARPETAS = ["asistente", "sonidos", "licencias", "modelos", "iconos", "diccionarios"]  # 0.2.8: diccionarios
 NO_INCLUIR = ("__pycache__", ".pyc", "clave-privada", "claves-privadas", ".dll", ".exe")
 
 DEPENDENCIAS = [
@@ -403,9 +403,22 @@ terminar() {
     exit "${2:-0}"
 }
 
+# 0.2.8: diseño para baja visión, como Kuruf: fondo morado oscuro y letras blancas en negrita.
+# Con el contraste alto del escritorio activado se dejan los colores del sistema.
+colores_kuruf() {
+    alto=$(gsettings get org.gnome.desktop.a11y.interface high-contrast 2>/dev/null)
+    if [ "$alto" = "true" ] || [ ! -t 1 ]; then
+        return
+    fi
+    printf '\033]11;#1a0830\007\033]10;#ffffff\007\033]12;#ffff00\007\033[1m'
+    clear 2>/dev/null
+    trap 'printf "\033]111\007\033]110\007\033]112\007\033[0m"' EXIT
+}
+colores_kuruf
+
 anotar "Inicio del instalador en: $CARPETA"
 
-decir "Bienvenida al instalador de Kuruf, el asistente de voz accesible, para Debian 13. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
+decir "Bienvenida al instalador de Kuruf, el asistente de voz accesible, para Debian 13. Para agrandar la letra de esta ventana, aprieta Control más Shift más la tecla más. Te voy a explicar cada paso. En cada pregunta: s y Enter para sí; Enter solo para no; r y Enter para repetir."
 
 if [ -z "$DEB" ]; then
     terminar "No encontré el paquete kuruf punto deb en esta carpeta. Copia la carpeta completa del pendrive." 1

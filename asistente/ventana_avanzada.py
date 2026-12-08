@@ -13,7 +13,7 @@ import logging
 
 import wx
 
-from . import colores, credenciales
+from . import colores, credenciales, descripciones
 from . import configuracion as cfg
 from .servicios import SERVICIOS
 from .textos import t
@@ -41,7 +41,9 @@ class ConfiguracionAvanzada(wx.Dialog):
             s.Add(casilla, 0, wx.TOP | wx.LEFT | wx.RIGHT, 10)
             primero = primero or casilla
             self.activas[clave] = casilla
-            self._texto(panel, s, t(f"servicio.descripcion_{clave}", servicio.descripcion))
+            descripcion = t(f"servicio.descripcion_{clave}", servicio.descripcion)
+            descripciones.describir(casilla, descripcion)  # 0.2.8: NVDA la lee junto a la casilla
+            self._texto(panel, s, descripcion)
             for campo, etiqueta in servicio.campos:
                 self._texto(panel, s, t(f"servicio.campo_{clave}_{campo}", etiqueta) + ":")
                 control = wx.TextCtrl(panel, value=config.get("conexiones", f"{clave}_{campo}"))
@@ -75,6 +77,9 @@ class ConfiguracionAvanzada(wx.Dialog):
         self.SetSizer(exterior)
         exterior.Fit(self)
         colores.aplicar(self, config.get("general", "colores"))
+        decir = getattr(padre, "_decir", None) or (lambda texto: None)  # la voz de la configuración
+        descripciones.decir_al_enfocar(self, decir,
+                                       lambda: descripciones.hay_que_decirlas(config))
         if primero is not None:
             primero.SetFocus()
 

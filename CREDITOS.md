@@ -74,14 +74,23 @@ Todas vienen apagadas; se usan solo si se activan en la configuración avanzada 
 
 ## Ícono (desde la versión 0.2.5)
 
-- **La letra K** (carpeta iconos). Dibujada por el proyecto con figuras geométricas, con el programa
+- **La letra K** (carpeta iconos). Desde 0.2.8, el ícono principal es una K blanca gruesa sobre un
+  cuadrado morado oscuro con borde claro, para baja visión. Dibujada por el proyecto con figuras geométricas, con el programa
   herramientas\crear_iconos.py (sin fuentes tipográficas). Licencia **CC0 1.0** (dominio público); ver
   iconos\LICENCIA.txt.
+
+## Diccionario del autocorrector (desde la versión 0.2.8)
+
+- **Diccionario de español de Hunspell, variante de Chile** (proyecto RLA-ES, el que usa LibreOffice).
+  Autor principal: Santiago Bosio, con los colaboradores del proyecto RLA-ES. Triple licencia
+  GPL 3+, LGPL 3+ o MPL 1.1+; Kuruf lo usa bajo LGPL 3 o posterior. Archivos originales en
+  herramientasuentes-diccionario; licencia en licencias\diccionario-espanol-RLA-ES.txt.
 
 ## Sonidos
 
 - **Chasquidos de dedos provisorios** (sonidos/chasquidos). Generados por el proyecto con Python. GPL 2 o posterior. Se reemplazarán por grabaciones de Punky; su licencia y crédito se anotarán aquí.
 - **Pitidos suaves y claros.** Generados por el proyecto con fórmulas matemáticas. GPL 2 o posterior.
+- **Sonidos identificables** (sonidos/identificables, desde 0.2.8). Un sonido distinto para cada aviso, generados por el proyecto con Python. **CC0 1.0** (dominio público). Ver sonidos.md.
 - **Canto provisorio** (sonidos/canto, desde 0.2.3). Dos melodías originales generadas por el proyecto. GPL 2 o posterior. Se reemplazarán más adelante.
 
 ## Textos de entretención (desde la versión 0.2.3)

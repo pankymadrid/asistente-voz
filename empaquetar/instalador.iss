@@ -32,7 +32,7 @@
 ;   5. Política de privacidad.
 ;   6. Botón para guardar una copia de la licencia, los permisos y la privacidad.
 ;   7. Lugar de instalación (por defecto, la carpeta de programas del usuario).
-;   8. Accesos directos: escritorio y menú Inicio, y cómo anclar a la barra de tareas.
+;   8. Accesos directos: escritorio y menú Inicio (0.2.8: sin sugerir anclar a la barra de tareas).
 ;   9. Tipo de instalación (versión 0.2.3): liviana (recomendada; el diccionario busca en
 ;      internet) o completa (diccionario sin internet, que se prepara después desde la
 ;      configuración). La elección queda en %APPDATA%\Kuruf\instalacion.txt.
@@ -76,7 +76,12 @@ DisableWelcomePage=no
 DisableDirPage=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
-WizardStyle=modern
+; 0.2.8: diseño para baja visión, como Kuruf: fondo oscuro (morado), letras blancas y letra
+; grande (ver [LangOptions]). Con el contraste alto de Windows activado, Inno Setup usa los
+; colores de Windows.
+WizardStyle=modern dark
+WizardBackColor=#1a0830
+WizardBackColorDynamicDark=#1a0830
 ; Decisión segura (0.2.4): la ventana de idioma es propia (ver ElegirIdioma), para que
 ; se lea en voz alta. Por eso la de Inno Setup no se muestra, y sin /LANG va el español.
 ShowLanguageDialog=no
@@ -98,6 +103,16 @@ CloseApplications=yes
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[LangOptions]
+; 0.2.8: letra grande. 24 puntos haría el asistente más alto que una pantalla de 1080 con
+; escala de 125 %, así que se usa la más grande que cabe sin cortar el texto (ver version-0.2.8.md).
+es.DialogFontSize=14
+en.DialogFontSize=14
+es.WelcomeFontSize=22
+en.WelcomeFontSize=22
+es.TitleFontSize=36
+en.TitleFontSize=36
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:TareaEscritorio}"
@@ -131,10 +146,13 @@ Name: "{autoprograms}\Kuruf"; Filename: "{app}\Kuruf.exe"; Comment: "Kuruf, asis
 [Run]
 ; 0.2.4: la casilla final abre Kuruf y el tutorial.
 Filename: "{app}\Kuruf.exe"; Parameters: "--tutorial"; Description: "{cm:AbrirTutorial}"; Flags: postinstall nowait skipifsilent
+; 0.2.8: actualización automática (Kuruf corre el instalador en silencio con /REABRIR=1):
+; al terminar vuelve a abrir Kuruf, que avisa "Kuruf se actualizó a la versión X".
+Filename: "{app}\Kuruf.exe"; Parameters: "--actualizado"; Flags: nowait; Check: DebeReabrir
 
 [Messages]
-es.FinishedLabel=Kuruf quedó instalado.%n%nPara anclarlo a la barra de tareas (Windows no deja que los programas lo hagan solos): abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".%n%nKuruf es gratuito y libre. Si quieres apoyarlo, usa el botón "Hacer un donativo".
-en.FinishedLabel=Kuruf is installed.%n%nTo pin it to the taskbar (Windows does not let programs do it themselves): open the Start menu, type Kuruf, press the Applications key and choose "Pin to taskbar".%n%nKuruf is free software. If you want to support it, use the "Make a donation" button.
+es.FinishedLabel=Kuruf quedó instalado.%n%nKuruf es gratuito y libre. Si quieres apoyarlo, usa el botón "Hacer un donativo".
+en.FinishedLabel=Kuruf is installed.%n%nKuruf is free software. If you want to support it, use the "Make a donation" button.
 
 [CustomMessages]
 ; ---- Ventana de idioma: igual en los dos idiomas, porque todavía no se eligió.
@@ -155,8 +173,32 @@ es.TareaMenuInicio=Crear un ícono en el menú &Inicio
 en.TareaMenuInicio=Create a &Start menu icon
 es.AbrirTutorial=Abrir Kuruf y el tutorial ahora
 en.AbrirTutorial=Open Kuruf and the tutorial now
-es.TextoAnclar=Windows 10 no deja que los programas se anclen solos a la barra de tareas. Para anclarlo a mano: abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige "Anclar a la barra de tareas".
-en.TextoAnclar=Windows 10 does not let programs pin themselves to the taskbar. To pin it by hand: open the Start menu, type Kuruf, press the Applications key and choose "Pin to taskbar".
+es.YaInstaladaTitulo=Kuruf ya está instalado
+en.YaInstaladaTitulo=Kuruf is already installed
+es.YaInstalada=Kuruf %1 ya está instalado y es la versión más reciente. Puedes repararlo (vuelve a copiar el programa sin tocar tu configuración ni tus datos) o salir.
+en.YaInstalada=Kuruf %1 is already installed and it is the latest version. You can repair it (copies the program again without touching your settings or data) or exit.
+es.BotonReparar=&Reparar
+en.BotonReparar=&Repair
+es.BotonSalir=&Salir
+en.BotonSalir=E&xit
+es.TeclasReparar=Enter repara; Escape sale.
+en.TeclasReparar=Enter repairs; Escape exits.
+es.ActualizarTitulo=Actualizar Kuruf
+en.ActualizarTitulo=Update Kuruf
+es.Actualizar=Tienes Kuruf %1. Este instalador lo actualiza a la versión %2 y conserva tu configuración y tus datos.
+en.Actualizar=You have Kuruf %1. This installer updates it to version %2 and keeps your settings and data.
+es.BotonActualizar=&Actualizar a la versión %1
+en.BotonActualizar=&Update to version %1
+es.TeclasActualizar=Enter actualiza; Escape sale.
+en.TeclasActualizar=Enter updates; Escape exits.
+es.MasNuevaTitulo=Ya tienes una versión más nueva
+en.MasNuevaTitulo=You already have a newer version
+es.MasNueva=Ya tienes instalada una versión más nueva de Kuruf (%1). Este instalador tiene la versión %2, que es más antigua. Lo recomendado es salir sin instalar.
+en.MasNueva=You already have a newer version of Kuruf installed (%1). This installer has version %2, which is older. It is recommended to exit without installing.
+es.BotonInstalarAntigua=&Instalar igual la versión antigua
+en.BotonInstalarAntigua=&Install the older version anyway
+es.TeclasMasNueva=Enter sale sin instalar. Para instalar igual la antigua, aprieta Tab y después Enter.
+en.TeclasMasNueva=Enter exits without installing. To install the older one anyway, press Tab and then Enter.
 es.NadaDicho=Todavía no he dicho nada.
 en.NadaDicho=I haven't said anything yet.
 es.TeclasSiNo=Aprieta Alt más S para sí, o Alt más N para no.
@@ -184,8 +226,8 @@ es.HablaCopia=Guardar una copia. Este paso es opcional. El botón Guardar una co
 en.HablaCopia=Save a copy. This step is optional. The button Save a copy in Documents, with Alt plus S, saves the license, the permissions and the privacy policy in Documents, folder Kuruf. To continue, Alt plus N.
 es.HablaCarpeta=Carpeta de instalación: %1. Aquí no se pide permiso de administrador. Lo normal es dejarla así y apretar Alt más S. Para elegir otra, Alt más E, Examinar.
 en.HablaCarpeta=Installation folder: %1. No administrator permission is needed here. Usually you leave it as it is and press Alt plus N. To choose another one, Alt plus R, Browse.
-es.HablaAccesos=Accesos directos. Hay dos casillas: %1Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. %2 Para seguir, Alt más S.
-en.HablaAccesos=Shortcuts. There are two boxes: %1Move with the arrows and check or uncheck with the space bar. %2 To continue, Alt plus N.
+es.HablaAccesos=Accesos directos. Hay dos casillas: %1Con las flechas te mueves y con la barra espaciadora marcas o desmarcas. Para seguir, Alt más S.
+en.HablaAccesos=Shortcuts. There are two boxes: %1Move with the arrows and check or uncheck with the space bar. To continue, Alt plus N.
 es.HablaTipo=Tipo de instalación. Hay dos opciones; elige con las flechas arriba y abajo. Uno: liviana, la recomendada. El diccionario, cuando preguntas qué significa una palabra, busca en internet, en Wikcionario. Dos: completa. Además deja preparado un diccionario sin internet, que se descarga después desde la configuración, del orden de 100 megabytes. %1 Para seguir, Alt más S.
 en.HablaTipo=Installation type. There are two options; choose with the up and down arrows. One: light, the recommended one. The dictionary, when you ask what a word means, searches the internet, in Wiktionary. Two: full. It also prepares a dictionary without internet, which is downloaded later from the settings, about 100 megabytes. The dictionary is in Spanish. %1 To continue, Alt plus N.
 es.TipoCompleta=Está elegida la completa.
@@ -200,8 +242,8 @@ es.HablaPreparando=Preparando la instalación.
 en.HablaPreparando=Preparing the installation.
 es.HablaInstalando=Instalando. Espera un momento; te aviso cuando termine.
 en.HablaInstalando=Installing. Wait a moment; I will tell you when it is done.
-es.HablaFinal=Listo: Kuruf quedó instalado. La casilla Abrir Kuruf y el tutorial ahora está %1. El tutorial te enseña los comandos básicos. Para anclarlo a la barra de tareas: abre el menú Inicio, escribe Kuruf, aprieta la tecla Aplicaciones y elige Anclar a la barra de tareas. Si quieres apoyar el proyecto, el botón Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.
-en.HablaFinal=Done: Kuruf is installed. The box Open Kuruf and the tutorial now is %1. The tutorial teaches you the basic commands. To pin it to the taskbar: open the Start menu, type Kuruf, press the Applications key and choose Pin to taskbar. If you want to support the project, the Make a donation button is at Alt plus D. To finish, press Enter, Finish.
+es.HablaFinal=Listo: Kuruf quedó instalado. La casilla Abrir Kuruf y el tutorial ahora está %1. El tutorial te enseña los comandos básicos. Si quieres apoyar el proyecto, el botón Hacer un donativo está en Alt más D. Para terminar, aprieta Enter, Finalizar.
+en.HablaFinal=Done: Kuruf is installed. The box Open Kuruf and the tutorial now is %1. The tutorial teaches you the basic commands. If you want to support the project, the Make a donation button is at Alt plus D. To finish, press Enter, Finish.
 ; ---- Lo que tiene el foco (sin lector de pantalla).
 es.FocoCasilla=%1, casilla %2. Se marca con la barra espaciadora.
 en.FocoCasilla=%1, check box %2. Check it with the space bar.
@@ -546,6 +588,82 @@ begin
   Result := MsgBox(Texto, Tipo, Botones);
 end;
 
+{ ------------------------------------------------ versión instalada (0.2.8) }
+
+const
+  CLAVE_DESINSTALAR = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B8E2C9A4-5D0F-4A7E-9C1B-3F6A2D8E7C10}_is1';
+
+{ La versión de Kuruf ya instalada (por el mismo AppId), o '' si no hay. }
+function VersionInstalada: String;
+begin
+  Result := '';
+  if not RegQueryStringValue(HKEY_CURRENT_USER, CLAVE_DESINSTALAR, 'DisplayVersion', Result) then
+    if not RegQueryStringValue(HKEY_LOCAL_MACHINE, CLAVE_DESINSTALAR, 'DisplayVersion', Result) then
+      Result := '';
+end;
+
+{ Compara dos versiones como 0.2.8 y 0.2.10: -1 si A es más antigua, 0 si son iguales, 1 si es más nueva. }
+function CompararVersiones(A, B: String): Integer;
+var
+  NA, NB, PA, PB: Integer;
+begin
+  Result := 0;
+  while (A <> '') or (B <> '') do
+  begin
+    PA := Pos('.', A);
+    if PA = 0 then PA := Length(A) + 1;
+    PB := Pos('.', B);
+    if PB = 0 then PB := Length(B) + 1;
+    NA := StrToIntDef(Copy(A, 1, PA - 1), 0);
+    NB := StrToIntDef(Copy(B, 1, PB - 1), 0);
+    if NA < NB then begin Result := -1; exit; end;
+    if NA > NB then begin Result := 1; exit; end;
+    Delete(A, 1, PA);
+    Delete(B, 1, PB);
+  end;
+end;
+
+{ Al abrir: si Kuruf ya está instalado, lo dice y ofrece reparar, actualizar o salir.
+  Devuelve False si la persona eligió salir. En silencio (actualización automática) no pregunta. }
+function RevisarVersionInstalada: Boolean;
+var
+  Instalada, Texto: String;
+  Comparacion: Integer;
+begin
+  Result := True;
+  if WizardSilent then
+    exit;
+  Instalada := VersionInstalada;
+  if Instalada = '' then
+    exit;
+  Comparacion := CompararVersiones(Instalada, '{#AppVersion}');
+  if Comparacion = 0 then
+  begin
+    Texto := FmtMessage(Msg('YaInstalada'), ['{#AppVersion}']);
+    Hablar(Texto + ' ' + Msg('TeclasReparar'));
+    Result := TaskDialogMsgBox(Msg('YaInstaladaTitulo'), Texto, mbInformation, MB_YESNO, [Msg('BotonReparar'), Msg('BotonSalir')], 0) = IDYES;
+  end
+  else if Comparacion < 0 then
+  begin
+    Texto := FmtMessage(Msg('Actualizar'), [Instalada, '{#AppVersion}']);
+    Hablar(Texto + ' ' + Msg('TeclasActualizar'));
+    Result := TaskDialogMsgBox(Msg('ActualizarTitulo'), Texto, mbInformation, MB_YESNO, [FmtMessage(Msg('BotonActualizar'), ['{#AppVersion}']), Msg('BotonSalir')], 0) = IDYES;
+  end
+  else
+  begin
+    Texto := FmtMessage(Msg('MasNueva'), [Instalada, '{#AppVersion}']);
+    Hablar(Texto + ' ' + Msg('TeclasMasNueva'));
+    Result := TaskDialogMsgBox(Msg('MasNuevaTitulo'), Texto, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, [Msg('BotonInstalarAntigua'), Msg('BotonSalir')], 0) = IDYES;
+  end;
+  Callar;
+end;
+
+{ [Run]: volver a abrir Kuruf después de una actualización automática (/REABRIR=1). }
+function DebeReabrir: Boolean;
+begin
+  Result := ExpandConstant('{param:REABRIR|0}') = '1';
+end;
+
 { ------------------------------------------------------- idioma (0.2.4) }
 
 procedure AlCambiarIdioma(Sender: TObject);
@@ -565,7 +683,7 @@ var
   Ancho: Integer;
 begin
   Result := '';
-  Forma := CreateCustomForm(ScaleX(360), ScaleY(170), False, True);
+  Forma := CreateCustomForm(360, 170, { 0.2.8: Inno 7 ya lo escala } False, True);
   try
     Forma.Caption := Msg('IdiomaTitulo');
     Texto := TNewStaticText.Create(Forma);
@@ -665,7 +783,7 @@ begin
   else if Pagina = wpSelectTasks then
   begin
     Tareas := DescribirLista(WizardForm.TasksList);
-    Result := FmtMessage(Msg('HablaAccesos'), [Tareas, Msg('TextoAnclar')]);
+    Result := FmtMessage(Msg('HablaAccesos'), [Tareas]);
   end
   else if (PaginaTipo <> nil) and (Pagina = PaginaTipo.ID) then
   begin
@@ -974,6 +1092,12 @@ begin
       end;
     end;
   end;
+  { 0.2.8: si ya está instalado, decir qué versión y ofrecer reparar, actualizar o salir. }
+  if not RevisarVersionInstalada then
+  begin
+    Result := False;
+    exit;
+  end;
   if Lector = '' then
     DecirConSapi(Msg('Abriendo'), True, False);
 end;
@@ -1056,7 +1180,7 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpSelectTasks then
-    WizardForm.SelectTasksLabel.Caption := Msg('SelectTasks') + ' ' + Msg('TextoAnclar');
+    WizardForm.SelectTasksLabel.Caption := Msg('SelectTasks');
   if CurPageID <> wpWelcome then
     DetectarLector;  { pudo empezar NVDA o el Narrador durante la instalación }
   TextoPendiente := TextoDePagina(CurPageID);

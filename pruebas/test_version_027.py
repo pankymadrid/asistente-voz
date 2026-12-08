@@ -35,7 +35,7 @@ def procedimiento(nombre):
 
 class PruebaVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "0.2.7")
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 7))  # 0.2.8: la versión sube
         self.assertTrue((PROYECTO / "version-0.2.7.md").exists())
 
 

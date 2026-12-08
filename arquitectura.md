@@ -514,6 +514,24 @@ Manda version-0.2.6.md.
 - diccionario.py importa sqlite3 y urllib.request dentro de las funciones; los módulos nuevos se importan al usarse.
 - asistente.spec: más excludes y upx=False.
 
+## Novedades de la versión 0.2.8
+
+- **proteccion.py:** sys.excepthook y threading.excepthook anotan el error y Kuruf sigue; faulthandler deja
+  las caídas graves en fallas.log. VentanaConfiguracion.detener() apaga medidores, tono y CallLater pendientes.
+- **consola.py:** la consola nueva (HistorialConsola en historial_consola.txt, Tab, eco, autocorrector).
+- **autocorrector.py:** diccionario Hunspell expandido por herramientas/crear_diccionario.py a huellas
+  uint64 ordenadas (diccionarios/palabras_es.huellas.npy) que se buscan con numpy.searchsorted; candidatas
+  de una edición (Norvig) con prioridades para tildes, palabras de Kuruf y errores de sonido.
+- **entender.py:** entender_escrito() corrige palabras contra el vocabulario de las órdenes antes de entender.
+- **historial.py:** las últimas 10 acciones (Control derecho + U, "qué hiciste").
+- **nombres_dispositivos.py y acciones_028.py:** nombres simples numerados, apodos (apodos_dispositivos.json).
+- **sonidos.py:** banco "identificables" (IDENTIFICABLES), generado al iniciar.
+- **colores.py:** paleta "kuruf", letra grande, bordes y foco amarillo dibujados en EVT_PAINT.
+- **descripciones.py:** descripción accesible MSAA (IAccPropServices) y decirla sin lector.
+- **actualizaciones.py y ed25519.py:** GitHub Releases, SHA256SUMS.txt firmado con Ed25519
+  (herramientas/firmar_release.py), instalación silenciosa con /REABRIR=1 y --actualizado.
+- **instalador.iss:** versión instalada (Reparar, Actualizar o avisar si es más nueva) y estilo oscuro.
+
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

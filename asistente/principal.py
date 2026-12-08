@@ -63,6 +63,25 @@ def leer_idioma_instalador(config):
     return idioma
 
 
+def aplicar_diseno_028(config):
+    """0.2.8: el diseño oscuro y grande (para baja visión) pasa a ser el de fábrica. Quien
+    tenía "los colores de Windows" (lo de fábrica antes) pasa una sola vez al nuevo; quien
+    eligió otro a mano lo conserva."""
+    from . import colores
+
+    try:
+        if not config.get("general", "diseno_028"):
+            if config.get("general", "colores") == "sistema":
+                config.set("general", "colores", "kuruf")
+                log.info("Colores: paso al diseño Kuruf para baja visión (0.2.8)")
+            config.set("general", "diseno_028", True)
+            if config.archivo.exists():
+                config.guardar()
+        colores.configurar(config)
+    except Exception:
+        log.exception("No se pudo aplicar el diseño de 0.2.8")
+
+
 def ya_esta_abierto():
     """Evita abrir dos copias del asistente a la vez."""
     if sys.platform != "win32":
@@ -109,6 +128,8 @@ def main(argv=None):
     p.add_argument("--mostrar", action="store_true", help="mostrar en pantalla lo que dice")
     p.add_argument("--simular", action="store_true", help="no abrir ni escribir nada de verdad")
     p.add_argument("--tutorial", action="store_true", help="abrir el tutorial al iniciar")
+    p.add_argument("--actualizado", action="store_true",
+                   help="lo usa el instalador al terminar una actualización (0.2.8)")
     p.add_argument("--idioma", choices=sorted(cfg.IDIOMAS), help="idioma solo por esta vez (es o en)")
     p.add_argument("--verificar-codigo", metavar="CODIGO",
                    help="revisa un código de agradecimiento (lo usa el instalador): "
@@ -135,6 +156,7 @@ def main(argv=None):
     idioma = args.idioma or config.get("general", "idioma")
     textos.usar(idioma)
     log.info("Idioma: %s. Portable: %s. Datos en %s", idioma, cfg.es_portable(), carpeta_datos())
+    aplicar_diseno_028(config)
     voz = (VozVisible if args.mostrar else Voz)(config)
 
     if not args.texto and ya_esta_abierto():
@@ -143,9 +165,16 @@ def main(argv=None):
         return
 
     sonidos = Sonidos(config)
-    sonidos.preparar()
+    try:
+        sonidos.preparar()
+    except Exception:
+        log.exception("No se pudieron preparar los sonidos")
     entendedor = Entendedor(cfg.ordenes_para(idioma), nombres_usuario=config.nombres)
     nucleo = Nucleo(config, voz, sonidos, Oido(cfg.modelo_para(idioma)), entendedor, simular=args.simular)
+    # 0.2.8: ningún error cierra Kuruf; se anota, se dice un aviso corto y sigue.
+    from . import proteccion
+
+    proteccion.instalar(carpeta_datos(), avisar=lambda: nucleo.enviar("decir", textos.t("nucleo.error_seguir")))
 
     if args.texto:
         modo_texto(nucleo)
@@ -160,5 +189,10 @@ def main(argv=None):
             log.exception("No se pudo revisar el inicio automático")
         from .bandeja import AppAsistente
 
-        AppAsistente(nucleo, tutorial=args.tutorial, primera_vez_portable=primera_vez_portable).MainLoop()
+        app = AppAsistente(nucleo, tutorial=args.tutorial, primera_vez_portable=primera_vez_portable)
+        if args.actualizado:
+            from . import actualizaciones
+
+            actualizaciones.al_iniciar_actualizado(nucleo)
+        app.MainLoop()
     log.info("---- fin ----")

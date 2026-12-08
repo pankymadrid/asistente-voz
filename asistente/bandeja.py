@@ -104,6 +104,12 @@ class IconoBandeja(wx.adv.TaskBarIcon):
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_tutorial(), id=ID_TUTORIAL)
 
     def revisar_tema(self, evento=None):
+        try:  # 0.2.8: también si hay lector de pantalla (para Control derecho + L)
+            detector = self.app.nucleo.detector
+            if detector is not None:
+                detector.hay_lector = lectores.lector_activo()
+        except Exception:
+            log.exception("No se pudo revisar el lector de pantalla")
         try:
             archivo = icono_tema.archivo_actual()
             if archivo != self.archivo_icono:
@@ -148,6 +154,7 @@ class AppAsistente(wx.App):
         n.al_preguntar_cerrar = lambda: wx.CallAfter(self.preguntar_cerrar)
         n.al_abrir_tutorial = lambda: wx.CallAfter(self.abrir_tutorial)
         n.al_abrir_avanzada = lambda: wx.CallAfter(self.abrir_avanzada)  # 0.2.6
+        n.al_cerrar_consola = self.cerrar_consola_si_esta_al_frente      # 0.2.8
         n.detector = Detector(VK_TECLAS[n.config.get("teclado", "tecla")],
                               DOBLE_TOQUE[n.config.get("teclado", "doble_toque")])
         n.detector.atajos = atajos.mapa(n.config)
@@ -198,6 +205,16 @@ class AppAsistente(wx.App):
         except Exception:
             log.exception("Error en la bienvenida")
         self.tutorial_al_iniciar()
+        wx.CallLater(30000, self.revisar_actualizaciones)  # 0.2.8: una vez al mes, si está activado
+
+    def revisar_actualizaciones(self):
+        from . import actualizaciones
+
+        try:
+            if actualizaciones.toca_revisar(self.nucleo.config):
+                actualizaciones.buscar_y_ofrecer(self.nucleo)
+        except Exception:
+            log.exception("No se pudo revisar si hay actualizaciones")
 
     # ------------------------------------------------------ versión 0.2.4: idioma y tutorial
 
@@ -277,24 +294,60 @@ class AppAsistente(wx.App):
             return
         n = self.nucleo
         idioma_antes = n.config.get("general", "idioma")
-        self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones,
-                                             agenda=n.agenda, al_desinstalar=self.salir_para_desinstalar,
-                                             nucleo=n, al_tutorial=self.abrir_tutorial)
+        mic_antes = n.config.get("microfono", "nombre")
+        try:
+            self._ventana = VentanaConfiguracion(self.marco, n.config, n.sonidos, n.voz, self.donaciones,
+                                                 agenda=n.agenda, al_desinstalar=self.salir_para_desinstalar,
+                                                 nucleo=n, al_tutorial=self.abrir_tutorial)
+        except Exception:
+            log.exception("No se pudo abrir la configuración")
+            n.enviar("decir", t("nucleo.error_seguir"))
+            return
+        ventana = self._ventana
+        n.sonidos.tocar("abrir_ventana")
         try:
             # Cuando la ventana ya esté visible, ponerla adelante y el foco en la primera opción.
-            wx.CallAfter(traer_al_frente, self._ventana)
-            wx.CallAfter(self._ventana.iniciar.SetFocus)
-            wx.CallAfter(self._ventana.empezar_medidores)
-            if self._ventana.ShowModal() == wx.ID_OK:
-                self._ventana.guardar_en(n.config)
+            wx.CallAfter(traer_al_frente, ventana)
+            wx.CallAfter(ventana.iniciar.SetFocus)
+            wx.CallAfter(ventana.empezar_medidores)
+            aceptado = ventana.ShowModal() == wx.ID_OK
+            ventana.detener()  # 0.2.8: medidores y pruebas apagados antes de seguir
+            if aceptado:
+                ventana.guardar_en(n.config)
+                mensaje = t("bandeja.guardada")
+                if not self.revisar_microfono(mic_antes):
+                    mensaje = t("config.mic_fallo")
                 n.config.guardar()
                 if n.config.get("general", "idioma") != idioma_antes:
                     n.cambiar_idioma(n.config.get("general", "idioma"))
                 self.aplicar_configuracion()
-                n.enviar("decir", t("bandeja.guardada"))
+                n.enviar("decir", mensaje)
+        except Exception:
+            log.exception("Error en la ventana de configuración")
+            n.enviar("decir", t("nucleo.error_seguir"))
         finally:
-            self._ventana.Destroy()
+            try:
+                ventana.Destroy()
+            except Exception:
+                log.exception("No se pudo cerrar la configuración")
             self._ventana = None
+            n.sonidos.tocar("cerrar_ventana")
+
+    def revisar_microfono(self, anterior):
+        """0.2.8: si se eligió otro micrófono y no se puede abrir, vuelve al anterior.
+        Devuelve False si tuvo que volver."""
+        from . import microfono
+
+        n = self.nucleo
+        nuevo = n.config.get("microfono", "nombre")
+        if nuevo == anterior:
+            return True
+        if microfono.se_puede_abrir(nuevo):
+            log.info("Micrófono cambiado a %r", nuevo)
+            return True
+        log.warning("No se pudo abrir el micrófono %r; vuelvo a %r", nuevo, anterior)
+        n.config.set("microfono", "nombre", anterior)
+        return False
 
     def abrir_avanzada(self):
         """Nuevo en 0.2.6: "abre la configuración avanzada" (conexiones a servicios)."""
@@ -317,6 +370,9 @@ class AppAsistente(wx.App):
         n.detector.doble_ms = DOBLE_TOQUE[n.config.get("teclado", "doble_toque")]
         n.detector.atajos = atajos.mapa(n.config)
         n.voz.aplicar_config()
+        from . import colores
+
+        colores.configurar(n.config)
         if cfg.es_portable():
             return  # portable: nada en el registro del computador
         try:
@@ -356,6 +412,20 @@ class AppAsistente(wx.App):
         self._consola.Show()
         wx.CallAfter(traer_al_frente, self._consola)
         wx.CallAfter(self._consola.orden.SetFocus)
+
+    def cerrar_consola_si_esta_al_frente(self):
+        """Control derecho + Escape con la consola al frente: se cierra solo la consola.
+        (Se llama desde el hilo del núcleo.)"""
+        consola = self._consola
+        if consola is None or sys.platform != "win32":
+            return False
+        try:
+            if ctypes.windll.user32.GetForegroundWindow() != consola.GetHandle():
+                return False
+        except Exception:
+            return False
+        wx.CallAfter(lambda: consola and consola.Close())
+        return True
 
     def _consola_cerrada(self, evento):
         if evento.GetEventObject() is self._consola:

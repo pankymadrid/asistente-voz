@@ -721,12 +721,12 @@ class PruebaSistema(unittest.TestCase):
     def test_cambiar_salida_y_confirmar(self):
         n, estado = self.cambio_de_salida()
         n.procesar_texto("cambia la salida a audífonos")
-        self.assertIn("¿Cambio la salida de sonido a Audífonos USB?", n.voz.dichos[-1])
+        self.assertIn("¿Cambio la salida de sonido a audífonos USB?", n.voz.dichos[-1])  # 0.2.8: nombre simple
         n.confirmar()
         self.assertEqual(estado["actual"][0], "2")
         self.assertIn("Si me escuchas, aprieta Control derecho más Enter", n.voz.dichos[-1])
         n.confirmar()
-        self.assertEqual(n.voz.dichos[-1], "Listo, el sonido sale por Audífonos USB.")
+        self.assertEqual(n.voz.dichos[-1], "Listo, el sonido sale por audífonos USB.")
         self.assertIsNone(n._reversa)
 
     def test_cambiar_salida_sin_confirmar_vuelve(self):

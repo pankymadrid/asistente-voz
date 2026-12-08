@@ -10,7 +10,7 @@ Definido por Punky el 6 de diciembre de 2026. Se suma a todo lo de version-0.2.m
   3. Permisos: explicación simple de lo que el asistente puede hacer (escuchar el micrófono solo mientras se mantiene la tecla, abrir programas, leer carpetas permitidas, conectarse a internet solo para órdenes con internet), con una casilla "Acepto los permisos".
   4. Un botón para guardar una copia de la licencia y de la información de permisos (por ejemplo en Documentos). Además, ambos textos quedan instalados en la carpeta del programa.
   5. Lugar de instalación en el disco (por defecto, la carpeta de programas del usuario, para no pedir permiso de administrador si no hace falta).
-  6. Accesos directos: casillas para crear un ícono en el escritorio y en el menú Inicio. Windows 10 no deja que los programas se anclen solos a la barra de tareas; el instalador explica cómo anclarlo a mano.
+  6. Accesos directos: casillas para crear un ícono en el escritorio y en el menú Inicio. (Desde 0.2.8 ya no se sugiere anclar a la barra de tareas.)
   7. Instalación.
   8. Pantalla final: botón "Hacer un donativo" (abre la página de donaciones) y casilla "Abrir el asistente ahora", antes de cerrar.
 - El instalador incluye todo lo necesario (Python, Vosk y el modelo en español, voces, sonidos), para que funcione sin instalar nada más.

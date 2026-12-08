@@ -74,11 +74,11 @@ class AccionesNuevas:
         elif forma == "simple_cortada":
             aviso = t("buscar.sin_indice_cortada") + " "
         if not resultados:
-            return self._resultado(respuesta=aviso + t("buscar.nada"))
+            return self._resultado(respuesta=aviso + t("buscar.nada"), sonido="busqueda_no")
         cuantos = (t("buscar.uno") if len(resultados) == 1 else
                    t("buscar.muchos", n=len(resultados)) if len(resultados) >= ba.MAXIMO else
                    t("buscar.varios", n=len(resultados)))
-        return self._resultado(respuesta=f"{aviso}{cuantos} {self._leer_resultados()}")
+        return self._resultado(respuesta=f"{aviso}{cuantos} {self._leer_resultados()}", sonido="busqueda_si")
 
     def buscar_en_disco(self, pedido, carpetas):
         """Se puede reemplazar en las pruebas."""
@@ -183,7 +183,7 @@ class AccionesNuevas:
                         return self._resultado(respuesta=diccionario.responder(tema))
                 except diccionario.SinConexion:
                     return self._resultado(error=t("servicio.sin_internet"))
-            return self._resultado(respuesta=t("wiki.nada", tema=tema))
+            return self._resultado(respuesta=t("wiki.nada", tema=tema), sonido="busqueda_no")
         self.contexto["wikipedia"] = datos
         self.contexto["ultimo"] = "wikipedia"
         return self._resultado(respuesta=t("wiki.segun", texto=datos["resumen"]) + " " + t("wiki.opciones"))

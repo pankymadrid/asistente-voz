@@ -158,6 +158,7 @@ MOTORES = {
 }
 BANCOS = {
     "chasquidos": "Chasquidos de dedos",
+    "identificables": "Sonidos identificables de Kuruf (uno distinto para cada aviso)",
     "suave": "Pitidos suaves",
     "claro": "Pitidos claros",
     "ninguno": "Sin sonidos",
@@ -202,6 +203,7 @@ CONFIRMACION = {
     "ambos": "Sonido y frase",
 }
 COLORES = {
+    "kuruf": "Kuruf para baja visión: fondo morado oscuro, letras blancas y foco amarillo (recomendado)",
     "sistema": "Los mismos colores de Windows",
     "normal": "Normales (fondo claro y letras oscuras)",
     "oscuro": "Oscuros con letras blancas",
@@ -226,6 +228,13 @@ BUSCADORES = {
     "wikipedia": "Wikipedia",
 }
 
+# Nuevo en 0.2.8.
+TAMANOS_LETRA = {"24": "Grande (24 puntos, recomendada)", "28": "Más grande (28 puntos)",
+                 "32": "Muy grande (32 puntos)", "18": "Mediana (18 puntos)",
+                 "normal": "La de Windows"}
+ECO_PALABRAS = {"auto": "Sí, salvo que NVDA ya las diga (Decir palabras escritas)",
+                "siempre": "Siempre", "nunca": "Nunca"}
+
 # (sección, clave): (tipo, valor por defecto, opciones o rango)
 ESQUEMA = {
     ("general", "iniciar_al_encender"): ("bool", False, None),
@@ -246,7 +255,7 @@ ESQUEMA = {
     ("carpetas", "personales_autorizadas"): ("bool", False, None),
     ("microfono", "aviso_hablado"): ("bool", True, None),
     ("microfono", "tono"): ("bool", False, None),
-    ("general", "colores"): ("opcion", "sistema", COLORES),
+    ("general", "colores"): ("opcion", "kuruf", COLORES),  # 0.2.8: de fábrica, para baja visión
     ("perfil", "tipo_equipo"): ("opcion", "", TIPO_EQUIPO),
     ("perfil", "nombre"): ("texto", "", None),
     ("donaciones", "instalado"): ("texto", "", None),
@@ -279,6 +288,18 @@ ESQUEMA = {
     **{("conexiones", f"{clave}_activa"): ("bool", False, None) for clave in _servicios.SERVICIOS},
     **{("conexiones", f"{clave}_{campo}"): ("texto", "", None)
        for clave, s in _servicios.SERVICIOS.items() for campo, _ in s.campos},
+    # Nuevo en 0.2.8 (version-0.2.8.md).
+    ("general", "tamano_letra"): ("opcion", "24", TAMANOS_LETRA),
+    ("general", "decir_descripciones"): ("bool", True, None),
+    ("general", "diseno_028"): ("bool", False, None),  # ya se pasó al diseño de 0.2.8
+    ("consola", "mantener_abierta"): ("bool", False, None),
+    ("consola", "eco_palabras"): ("opcion", "auto", ECO_PALABRAS),
+    ("consola", "autocorrector"): ("bool", True, None),
+    ("sonidos", "identificables"): ("bool", True, None),
+    ("actualizaciones", "automaticas"): ("bool", False, None),
+    ("actualizaciones", "prueba"): ("bool", False, None),
+    ("actualizaciones", "ultima_revision"): ("texto", "", None),
+    ("actualizaciones", "aviso_version"): ("texto", "", None),
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")

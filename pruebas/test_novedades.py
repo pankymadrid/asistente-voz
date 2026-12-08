@@ -303,7 +303,7 @@ class PruebaEmpaquetado(unittest.TestCase):
     def test_instalador_tiene_los_pasos(self):
         iss = (PROYECTO / "empaquetar" / "instalador.iss").read_text(encoding="utf-8")
         for texto in ("Acepto la licencia", "Acepto los &permisos", "Guardar una copia en Documentos",
-                      "PrivilegesRequired=lowest", "escritorio", "menuinicio", "Anclar a la barra de tareas",
+                      "PrivilegesRequired=lowest", "escritorio", "menuinicio",
                       "Hacer un &donativo", "Abrir Kuruf y el tutorial ahora",  # 0.2.4 (Kuruf desde 0.2.5)
                       "borrar también tus datos personales",
                       "Código de agradecimiento"):

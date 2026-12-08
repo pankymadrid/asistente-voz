@@ -26,6 +26,15 @@ def _atajo(config, atajo, tecla):
     return atajos.combinacion(config, atajo, tecla) or t("tutorial.desactivado")
 
 
+def _paso_releer(config, tecla):
+    """0.2.8: con NVDA se usan sus propias teclas; sin lector, el atajo de Kuruf."""
+    from . import lectores
+
+    if lectores.lector_activo():
+        return t("ayuda.releer_nvda")
+    return t("ayuda.releer_sin_lector", atajo=_atajo(config, "leer_dictado", tecla))
+
+
 def pasos(config):
     """Lista de textos: la introducción, un texto por paso y el cierre."""
     nombre = config.get("teclado", "tecla")
@@ -42,6 +51,10 @@ def pasos(config):
         t("tutorial.paso_configuracion", atajo=_atajo(config, "configuracion", tecla)),
         t("tutorial.paso_dictar", atajo=_atajo(config, "dictar", tecla)),   # 0.2.6
         t("tutorial.paso_novedades"),                                        # 0.2.6
+        t("tutorial.paso_ultimo", atajo=_atajo(config, "ultimo", tecla)),    # 0.2.8
+        _paso_releer(config, tecla),                                         # 0.2.8
+        t("tutorial.paso_consola_028", atajo=_atajo(config, "sugerencias", tecla)),  # 0.2.8
+        t("tutorial.paso_sonidos"),                                          # 0.2.8
         t("tutorial.paso_cerrar", tecla=tecla),
     ]
     lista += [f"{i}. {texto}" for i, texto in enumerate(numerados, 1)]

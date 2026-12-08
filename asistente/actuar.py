@@ -22,6 +22,7 @@ from pathlib import Path
 from . import agenda as agenda_mod
 from . import atajos, calculadora, diccionario, entretencion, fechas, lectura, textos
 from . import entender as entender_mod
+from .acciones_028 import Acciones028
 from .acciones_nuevas import AccionesNuevas
 from .entender import normalizar
 from .textos import t
@@ -61,6 +62,7 @@ class Resultado:
     error: str = None
     salir: bool = False
     permiso: str = None         # hay que confirmar con la contraseña del equipo (motivo)
+    sonido: str = None          # 0.2.8: aviso que suena antes de la respuesta (busqueda_si...)
 
 
 def carpeta_windows(nombre_interno):
@@ -196,7 +198,7 @@ def escribir_texto(texto):
     ctypes.windll.user32.SendInput(len(entradas), arreglo, ctypes.sizeof(INPUT))
 
 
-class Acciones(AccionesNuevas):
+class Acciones(Acciones028, AccionesNuevas):
     def __init__(self, nucleo, simular=False):
         self.nucleo = nucleo
         self.simular = simular
@@ -399,6 +401,14 @@ class Acciones(AccionesNuevas):
                 mejor = (destino, bonito, tipo, p)
         return mejor
 
+    def _nombre_principal(self, destino, bonito):
+        """El primer nombre de la línea de ordenes.ini ("chrome", no "crom"), con mayúscula."""
+        for _, (otro_destino, alias) in self.nucleo.entendedor.todos_los_nombres().items():
+            if otro_destino == destino:
+                bonito = alias
+                break
+        return bonito[:1].upper() + bonito[1:] if bonito.islower() else bonito
+
     def accion_abrir(self, intencion, confirmado):
         nombre = intencion.parametro
         encontrado = self.buscar(nombre)
@@ -440,6 +450,7 @@ class Acciones(AccionesNuevas):
                 self._guardar_config()
 
         self._hacer("abrir", destino, lambda: abrir_con_sistema(destino))
+        self.nucleo.contexto["ultimo_abierto"] = self._nombre_principal(destino, bonito)  # 0.2.8
         return Resultado(confirmacion=t("actuar.abriendo", nombre=bonito))
 
     # ---------------------------------------------------------- nuevas en 0.2.3
@@ -654,11 +665,25 @@ class Acciones(AccionesNuevas):
             + (" " + t("actuar.recomendaciones_dictar", dictar=dictar) if dictar else ""),
             t("actuar.ordenes") + " " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
                                                if o.nivel < 4 and o.ayuda) + ".",
+            self._recomendaciones_028(tecla),  # 0.2.8
             t("actuar.recomendaciones_3", consola=consola),
         ]
         texto = paginas[self._recomendacion % len(paginas)]
         self._recomendacion += 1
         return texto
+
+    def _recomendaciones_028(self, tecla):
+        """0.2.8: última acción, releer el dictado, consola, autocorrector, sonidos y actualizaciones."""
+        from . import lectores
+
+        ultimo = atajos.combinacion(self.config, "ultimo", tecla) or t("actuar.di_ultimo")
+        if lectores.lector_activo():
+            releer = t("ayuda.releer_nvda")
+        else:
+            releer = t("ayuda.releer_sin_lector",
+                       atajo=atajos.combinacion(self.config, "leer_dictado", tecla) or tecla)
+        sugerencias = atajos.combinacion(self.config, "sugerencias", tecla) or tecla
+        return t("ayuda.novedades_028", ultimo=ultimo, releer=releer, sugerencias=sugerencias)
 
     def accion_recomendaciones(self, intencion, confirmado):
         self._recomendacion = 0

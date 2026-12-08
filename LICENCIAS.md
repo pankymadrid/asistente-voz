@@ -147,6 +147,17 @@ Los datos se consultan en internet y no se distribuyen dentro del programa.
 Todas las conexiones vienen **apagadas**: solo se consultan si la persona las activa en la configuración avanzada.
 Google, DuckDuckGo, Bing y YouTube no se consultan desde Kuruf: solo se abre el navegador con la búsqueda.
 
+### Nuevo en la versión 0.2.8: autocorrector, sonidos identificables y actualizaciones
+
+Revisado el 8 de diciembre de 2026. **No se agregó ninguna biblioteca nueva de Python.**
+
+| Pieza | Autor | Licencia | Cómo se cumple |
+|---|---|---|---|
+| Diccionario de español para Hunspell, variante de Chile (es_CL.aff y es_CL.dic), del proyecto RLA-ES, el mismo que usa LibreOffice | Santiago Bosio y colaboradores del proyecto RLA-ES | **Triple licencia: GPL 3 o posterior, LGPL 3 o posterior, o MPL 1.1 o posterior** (se puede elegir cualquiera) | Se usa bajo **LGPL 3 o posterior**, compatible con nuestra GPL. Los archivos originales están en herramientas/fuentes-diccionario (con su LICENSE.md y su README). La lista de palabras expandida (diccionarios/palabras_es.txt.gz) y sus huellas (palabras_es.huellas.npy) son una obra derivada y siguen bajo la misma licencia; el texto va en licencias/diccionario-espanol-RLA-ES.txt. Se distribuyen junto con sus fuentes, así que cualquiera puede rehacerlas con herramientas/crear_diccionario.py |
+| Sonidos identificables (sonidos/identificables) | Generados por el proyecto con Python (asistente/sonidos.py) | **CC0 1.0** (dominio público) | No usan grabaciones de nadie: son tonos, soplidos y clics calculados con fórmulas |
+| Firma Ed25519 de las actualizaciones (asistente/ed25519.py) | Escrita por el proyecto, siguiendo el RFC 8032 | GPL 2 o posterior (nuestra) | La clave privada no se publica (carpeta claves-privadas, fuera de git) y es distinta de la clave de las donaciones |
+| API de GitHub Releases (api.github.com) | GitHub | Condiciones de uso de GitHub | Solo se consulta si la persona lo pide o activa la revisión mensual. No se envía ningún dato personal |
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |

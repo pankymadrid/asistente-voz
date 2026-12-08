@@ -34,6 +34,9 @@ VK_ESCAPE = 0x1B
 VK_Q = 0x51
 VK_SHIFTS = (0xA0, 0xA1, 0x10)
 MAX_TOQUE_MS = 350  # un toque más largo que esto no cuenta como toque
+# 0.2.8: atajos que solo existen sin lector de pantalla (con NVDA se usan los de NVDA,
+# así que la tecla sigue de largo al programa).
+ATAJOS_SIN_LECTOR = {"atajo_leer_dictado"}
 
 
 class Detector:
@@ -58,6 +61,7 @@ class Detector:
         self._shift = set()
         self._bloqueadas = set()
         self._dictando = None  # tecla del atajo de dictar mientras se dicta (0.2.6)
+        self.hay_lector = False  # 0.2.8: con lector, los atajos de ATAJOS_SIN_LECTOR no se toman
 
     def evento(self, vk, abajo, t):
         if vk in VK_SHIFTS:
@@ -107,7 +111,8 @@ class Detector:
             acciones.append("confirmar")
         elif vk == VK_ESCAPE and self.esperando_confirmacion:
             acciones.append("cancelar")
-        elif vk in self.atajos and not self._shift:
+        elif (vk in self.atajos and not self._shift
+              and not (self.hay_lector and self.atajos[vk] in ATAJOS_SIN_LECTOR)):
             acciones.append(self.atajos[vk])
             if self.atajos[vk] == "atajo_dictar":
                 acciones = ["dictar_empezar"]

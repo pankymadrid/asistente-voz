@@ -13,6 +13,11 @@ Por defecto (version-0.2.3.md):
   - Control derecho + Escape: si hay una pregunta o un dictado esperando, lo
     cancela; si no, abre la ventana para cerrar el asistente ("¿Seguro?").
   - Control derecho + T: abre el tutorial (nuevo en 0.2.4).
+  - Control derecho + U: qué fue lo último que hice (nuevo en 0.2.8).
+  - Control derecho + L: leer lo último que se dictó, solo sin lector de pantalla
+    (con NVDA se usan sus propios atajos; nuevo en 0.2.8).
+  - Control derecho + flecha abajo, solo dentro de la consola: otras
+    sugerencias del autocorrector (nuevo en 0.2.8).
   - Control derecho + Barra espaciadora: dictar en la casilla de texto con foco,
     mientras se mantiene apretado (nuevo en 0.2.6). Control + Espacio se usa en
     algunos programas (autocompletar en editores, cambio de idioma del teclado
@@ -42,6 +47,9 @@ TECLAS = {
     "retroceso": ("Retroceso", 0x08),
     "pausa": ("Pausa", 0x13),
     "espacio": ("Barra espaciadora", 0x20),
+    # 0.2.8: flechas (para atajos que solo funcionan dentro de la consola).
+    "flecha_abajo": ("Flecha abajo", 0x28),
+    "flecha_arriba": ("Flecha arriba", 0x26),
     # Letras, menos la Q (Control derecho + Shift + Q cierra el asistente).
     **{c.lower(): (c, ord(c)) for c in "ABCDEFGHIJKLMNOPRSTUVWXYZ"},
 }
@@ -57,7 +65,13 @@ ATAJOS = {
     "tutorial": ("Abrir el tutorial", "t"),
     # Nuevo en 0.2.6: se mantiene apretado mientras se dicta.
     "dictar": ("Dictar en la casilla de texto (mantener apretado mientras hablas)", "espacio"),
+    # Nuevo en 0.2.8.
+    "ultimo": ("Decir qué fue lo último que hice (otra vez: lo anterior)", "u"),
+    "leer_dictado": ("Leer lo último que dictaste (solo si no hay lector de pantalla)", "l"),
+    "sugerencias": ("En la consola: otras sugerencias para la palabra", "flecha_abajo"),
 }
+# Atajos que solo funcionan dentro de la consola (no se toman en todo Windows).
+SOLO_CONSOLA = {"sugerencias"}
 OPCIONES = {"auto": "Automática: Insert, o Bloq Mayús si NVDA usa Insert",
             **{k: v[0] for k, v in TECLAS.items()}}
 
@@ -158,6 +172,8 @@ def mapa(config, teclas_lector=None):
     """{código de tecla: acción} para el Detector. Acción: 'atajo_<nombre>'."""
     resultado = {}
     for atajo in ATAJOS:
+        if atajo in SOLO_CONSOLA:
+            continue
         _, vk = TECLAS.get(tecla_de(config, atajo, teclas_lector), (None, None))
         if vk is not None and vk not in resultado:
             resultado[vk] = f"atajo_{atajo}"

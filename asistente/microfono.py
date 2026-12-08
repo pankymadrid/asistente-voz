@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 # Nivel = pico de la señal entre 0 y 1.
 NIVEL_SIN_SONIDO = 0.004
 NIVEL_BAJO = 0.05
+NIVEL_ECO = 0.15  # 0.2.8: si mientras habla Kuruf el micrófono capta más que esto, hay eco o ruido
 
 TEXTO_BIEN = "Te escucho bien."
 TEXTO_BAJO = "Te escucho muy bajo. Acércate al micrófono o sube su volumen."
@@ -129,6 +130,18 @@ class Tono:
             except Exception:
                 pass
             self._stream = None
+
+
+def se_puede_abrir(nombre):
+    """0.2.8: True si el micrófono se puede abrir (se abre y se cierra al tiro)."""
+    medidor = Medidor(nombre)
+    try:
+        return medidor.abrir()
+    except Exception:
+        log.exception("Error al probar el micrófono %r", nombre)
+        return False
+    finally:
+        medidor.cerrar()
 
 
 def prueba_hablada(nombre, segundos=3.0, espera=1.5, tono=False, cancelado=None):

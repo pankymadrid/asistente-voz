@@ -194,6 +194,66 @@ class Entendedor:
             return Intencion(mejor[1], "", texto)
         return None
 
+    def vocabulario(self):
+        """Palabras de las frases de las órdenes y de los nombres (0.2.8, autocorrector)."""
+        self.recargar_si_cambio()
+        palabras = []
+        for o in self.ordenes:
+            for f in o.frases:
+                palabras.extend(f.split())
+        for _, (_, alias) in list(self.todos_los_nombres().items()) + list(self.carpetas.items()):
+            palabras.extend(alias.split())
+        return palabras
+
+    def corregir_palabras(self, texto):
+        """0.2.8: cambia cada palabra con un error pequeño por la palabra de una orden más
+        parecida ("qe ora es" -> "que hora es"). Devuelve el texto corregido."""
+        import collections
+
+        cuenta = collections.Counter(normalizar(p) for p in self.vocabulario() if normalizar(p))
+        resultado = []
+        for palabra in normalizar(texto).split():
+            if palabra in cuenta or len(palabra) < 2 or palabra.isdigit():
+                resultado.append(palabra)
+                continue
+            tope = 1 if len(palabra) <= 4 else 2
+            mejor, mejor_llave = None, None
+            for c, veces in cuenta.items():
+                if abs(len(c) - len(palabra)) > tope:
+                    continue
+                d = _distancia(palabra, c, tope)
+                if d > tope:
+                    continue
+                # Menos errores; después, los errores de sonido (una h, s/c/z, b/v...); después,
+                # la misma primera letra; después, la palabra más usada.
+                llave = (d, not _error_de_sonido(palabra, c), c[0] != palabra[0], -veces)
+                if mejor_llave is None or llave < mejor_llave:
+                    mejor, mejor_llave = c, llave
+            resultado.append(mejor if mejor is not None else palabra)
+        return " ".join(resultado)
+
+    def entender_escrito(self, texto):
+        """0.2.8: como entender(), pero tolera errores pequeños de lo escrito en la consola.
+        Devuelve (intención o None, texto corregido o None)."""
+        intencion = self.entender(texto)
+        if intencion is not None:
+            return intencion, None
+        corregido = self.corregir_palabras(texto)
+        if corregido and corregido != normalizar(texto):
+            intencion = self.entender(corregido)
+            if intencion is not None:
+                # Si la orden lleva un dato ("abre crom"), el dato se deja como se escribió.
+                if intencion.orden.parametro:
+                    n_orden = len(corregido.split()) - len(normalizar(intencion.parametro).split())
+                    dato = _quitar_palabras(texto, n_orden)
+                    if intencion.orden.accion == "abrir":
+                        dato = limpiar_nombre(dato)
+                    intencion = Intencion(intencion.orden, dato or intencion.parametro, texto)
+                else:
+                    intencion = Intencion(intencion.orden, intencion.parametro, texto)
+                return intencion, corregido
+        return None, None
+
     def sugerir(self, texto):
         """La frase conocida más parecida a lo escuchado, o None."""
         n = normalizar(texto)
@@ -241,6 +301,18 @@ def _es_consulta_agenda(texto):
 
 # acción de la orden -> función que dice si el texto es para esa orden.
 DETECTORES = {"fecha": _es_fecha, "calcular": _es_cuenta, "agenda_consulta": _es_consulta_agenda}
+
+
+def _error_de_sonido(escrita, forma):
+    from .autocorrector import _error_de_sonido as sonido
+
+    return sonido(escrita, forma)
+
+
+def _distancia(a, b, tope):
+    from .autocorrector import distancia
+
+    return distancia(a, b, tope)
 
 
 def _quitar_palabras(texto, cuantas):

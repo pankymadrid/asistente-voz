@@ -49,6 +49,7 @@ class Nucleo:
         self.al_abrir_ayuda = lambda: self.decir(t("nucleo.ayuda_en_config"))
         self.al_abrir_avanzada = lambda: self.decir(t("avanzada.solo_normal"))  # 0.2.6
         self.al_abrir_tutorial = lambda: self.decir(self.texto_tutorial())  # sin ventanas: se dice
+        self.al_cerrar_consola = lambda: False  # 0.2.8: True si cerró la consola que estaba al frente
         self.al_listo = lambda: None   # después del saludo (abre el tutorial, si corresponde)
         self.saludo_dicho = threading.Event()
         self.practicando = None        # hora en que empezó la práctica del tutorial
@@ -76,6 +77,11 @@ class Nucleo:
         # Resultados y contexto de las órdenes nuevas de 0.2.6 (búsqueda, Wikipedia, archivo).
         self.contexto = {}
         self._reversa = None          # cambio que se deshace solo si no se confirma (sonido, micrófono)
+        # Nuevo en 0.2.8.
+        from .historial import Historial
+
+        self.historial = Historial()  # últimas 10 acciones ("qué fue lo último que hiciste")
+        self._autocorrector = None
 
     # ------------------------------------------------------------ arranque
 
@@ -156,6 +162,16 @@ class Nucleo:
                 self.empezar_practica()
             elif tipo == "reversa":
                 self._vencer_reversa(dato)
+            elif tipo == "sonido_y_decir":  # 0.2.8
+                sonido, frase = dato
+                self.sonidos.tocar(sonido)
+                self.decir(frase)
+            elif tipo == "preguntar":  # 0.2.8: (frase, qué hacer si dice que sí)
+                frase, al_confirmar = dato
+                self._preguntar(frase, al_confirmar)
+            elif tipo == "salir_para_actualizar":
+                self.voz.esperar(5)
+                self.salir()
         except Exception:
             log.exception("Error atendiendo %s", tipo)
             self.sonidos.tocar("error")
@@ -268,7 +284,15 @@ class Nucleo:
                 self.sonidos.tocar("cancelar")
         elif accion == "atajo_recomendaciones":
             self.decir(self.acciones.recomendaciones())
+        elif accion == "atajo_ultimo":
+            self.voz.callar()
+            self.decir_ultimo()
+        elif accion == "atajo_leer_dictado":
+            self.voz.callar()
+            self.leer_ultimo_dictado()
         elif accion == "atajo_cerrar":
+            if self.al_cerrar_consola():
+                return  # la consola estaba al frente: Control derecho + Escape la cierra
             if self.ventana_pregunta is not None:
                 self.ventana_pregunta(False)  # hay una ventana preguntando: es "no"
             elif self.pendiente is not None:
@@ -289,14 +313,29 @@ class Nucleo:
             self.sonidos.tocar("error")
             self.decir(t("nucleo.preparando_voz"))
             return
-        try:
-            self.oido.empezar(self.config.get("microfono", "nombre"))
-        except Exception:
-            log.exception("No se pudo abrir el micrófono")
-            self.sonidos.tocar("error")
-            self.decir(t("nucleo.sin_microfono"))
+        if not self._abrir_oido():
             return
         self.sonidos.tocar("empezar")
+
+    def _abrir_oido(self):
+        """Abre el micrófono elegido. 0.2.8: si falla, prueba el predeterminado de Windows
+        y lo dice, en vez de quedarse sin escuchar. Devuelve True si quedó escuchando."""
+        nombre = self.config.get("microfono", "nombre")
+        try:
+            self.oido.empezar(nombre)
+            return True
+        except Exception:
+            log.exception("No se pudo abrir el micrófono %r", nombre)
+        if nombre:
+            try:
+                self.oido.empezar("")
+                self.decir(t("nucleo.mic_predeterminado"), recordar=False)
+                return True
+            except Exception:
+                log.exception("Tampoco se pudo abrir el micrófono predeterminado")
+        self.sonidos.tocar("error")
+        self.decir(t("nucleo.sin_microfono"))
+        return False
 
     def _terminar_escucha(self):
         if not self.oido.escuchando:
@@ -321,12 +360,7 @@ class Nucleo:
             return
         if self.oido.escuchando:
             self.oido.cancelar()
-        try:
-            self.oido.empezar(self.config.get("microfono", "nombre"))
-        except Exception:
-            log.exception("No se pudo abrir el micrófono para dictar")
-            self.sonidos.tocar("error")
-            self.decir(t("nucleo.sin_microfono"))
+        if not self._abrir_oido():
             return
         self._dictado = self.ventana_activa()
         self.sonidos.tocar("empezar")
@@ -359,9 +393,13 @@ class Nucleo:
                 self.decir(t("dictado.ventana_cambio"))
                 return
             self.acciones._hacer("dictado", descripcion, lambda: self.escribir_dictado(piezas))
+            self.ultimo_dictado_texto = descripcion
+            self.historial.anotar(t("ultimo.escribi", texto=descripcion, programa=self._programa_activo()))
             fin = piezas[-1][1] if piezas[-1][0] == "texto" else ""
             self._ultimo_dictado = (ventana, time.time(), fin.endswith("\n"))
-            self._avisar_hecho(t("dictado.escrito"), True)
+            self.sonidos.tocar("dictado")  # 0.2.8: sonido propio del dictado
+            if self.config.get("ordenes", "confirmacion") in ("frase", "ambos", "mixta"):
+                self.decir(t("dictado.escrito"))
 
         if self.config.get("dictado", "sin_confirmar"):
             escribir()
@@ -380,28 +418,66 @@ class Nucleo:
         elif self.pendiente is not None and respuesta in PALABRAS_CANCELAR:
             self.cancelar()
         else:
-            self.procesar_texto(linea)
+            self.procesar_texto(linea, escrito=True)
 
-    def procesar_texto(self, texto):
+    def procesar_texto(self, texto, escrito=False):
         self._quitar_pendiente()
         texto = (texto or "").replace("﻿", "").strip()
-        log.info("ESCUCHÓ: %r", texto)
+        log.info("ESCRIBIÓ: %r" if escrito else "ESCUCHÓ: %r", texto)
         if self._revisar_practica(texto):
             return
         if not texto:
             self.sonidos.tocar("error")
             self.decir(t("nucleo.no_escuche"))
+            self.historial.anotar(t("ultimo.no_escuche"))
             return
-        intencion = self.entendedor.entender(texto)
+        if escrito:  # 0.2.8: lo escrito se entiende aunque tenga errores pequeños
+            intencion, corregido = self.entendedor.entender_escrito(texto)
+            if corregido:
+                log.info("Entendí %r como %r", texto, corregido)
+        else:
+            intencion = self.entendedor.entender(texto)
         if intencion is None:
             sugerencia = self.entendedor.sugerir(texto)
             if sugerencia:
                 self._sugerir(texto, sugerencia)
             else:
                 self.sonidos.tocar("error")
-                self.decir(t("nucleo.no_conozco", texto=texto))
+                dudosa = self.palabra_dudosa(texto) if escrito else None
+                if dudosa:
+                    self.decir(t("nucleo.palabra_dudosa", texto=texto, palabra=dudosa))
+                else:
+                    self.decir(t("nucleo.no_conozco", texto=texto))
+                self.historial.anotar(t("ultimo.no_entendi", texto=texto))
             return
         self.ejecutar(intencion)
+
+    def palabra_dudosa(self, texto):
+        """0.2.8: la palabra que parece mal escrita, para avisarla (o None)."""
+        try:
+            return self.autocorrector().palabra_dudosa(texto)
+        except Exception:
+            log.exception("No se pudo revisar la palabra")
+            return None
+
+    def autocorrector(self):
+        """El autocorrector de la consola (se prepara la primera vez que se usa)."""
+        if self._autocorrector is None:
+            from . import configuracion as cfg
+            from .autocorrector import Autocorrector
+
+            self._autocorrector = Autocorrector(
+                textos.actual(), vocabulario=lambda: self.entendedor.vocabulario() + self._programas(),
+                carpeta=cfg.carpeta_datos())
+            self._autocorrector.preparar()
+        return self._autocorrector
+
+    def _programas(self):
+        try:
+            return [nombre for _, nombre in self.acciones.programas().values()]
+        except Exception:
+            log.exception("No se pudieron leer los programas")
+            return []
 
     def _sugerir(self, texto, sugerencia):
         self._preguntar(t("nucleo.quisiste_decir", texto=texto, sugerencia=sugerencia),
@@ -428,6 +504,7 @@ class Nucleo:
             confirmado = True
 
         r = self.acciones.ejecutar(intencion, confirmado, autorizado)
+        self._anotar_historial(intencion, r)
         if r.permiso and not autorizado:
             self.pedir_permiso(r.permiso, lambda: self.ejecutar(intencion, confirmado, True))
             return
@@ -441,12 +518,64 @@ class Nucleo:
             self.sonidos.tocar("error")
             self.decir(r.error)
             return
+        if r.sonido:
+            self.sonidos.tocar(r.sonido)
         if r.respuesta:
             self.decir(r.respuesta, recordar=orden.accion != "repite")
         if r.confirmacion:
             self._avisar_hecho(r.confirmacion, r.importante or orden.importante or orden.nivel >= 3)
         if r.salir:
             self.salir()
+
+    # ------------------------------------------------------------ 0.2.8: lo último
+
+    NO_ANOTAR = {"ultimo", "repite", "ayuda", "recomendaciones"}
+
+    def _anotar_historial(self, intencion, r):
+        """Anota la orden y su resultado para "qué fue lo último que hiciste"."""
+        try:
+            orden = intencion.orden
+            if orden.accion in self.NO_ANOTAR or r.permiso or r.sugerencia or r.preguntar:
+                return
+            if r.error:
+                texto = t("ultimo.error", orden=intencion.texto, resultado=r.error)
+            elif orden.accion == "abrir" and r.confirmacion:
+                texto = t("ultimo.abri", nombre=self.contexto.pop("ultimo_abierto", intencion.parametro))
+            else:
+                resultado = r.confirmacion or r.respuesta or t("ultimo.hecho")
+                if len(resultado) > 160:
+                    resultado = resultado[:157].rsplit(" ", 1)[0] + "..."
+                texto = t("ultimo.orden", orden=intencion.texto, resultado=resultado)
+            self.historial.anotar(texto)
+        except Exception:
+            log.exception("No se pudo anotar en el historial")
+
+    def decir_ultimo(self):
+        """Control derecho + U, o "qué fue lo último que hiciste"."""
+        r = self.historial.siguiente()
+        if r is None:
+            self.decir(t("ultimo.nada"), recordar=False)
+            return
+        numero, texto = r
+        if texto is None:
+            self.decir(t("ultimo.no_hay_mas"), recordar=False)
+        elif numero == 1:
+            self.decir(texto, recordar=False)
+        else:
+            self.decir(t("ultimo.anterior", n=numero, texto=texto), recordar=False)
+
+    def leer_ultimo_dictado(self):
+        """Control derecho + L, solo sin lector de pantalla: lee lo último que se dictó."""
+        texto = getattr(self, "ultimo_dictado_texto", "")
+        self.decir(t("dictado.ultimo", texto=texto) if texto else t("dictado.nada"), recordar=False)
+
+    def _programa_activo(self):
+        try:
+            from . import lectura
+
+            return lectura.donde()[0] or ""
+        except Exception:
+            return ""
 
     def _avisar_hecho(self, frase, importante):
         modo = self.config.get("ordenes", "confirmacion")
@@ -475,7 +604,7 @@ class Nucleo:
             self._preguntar(frase + " ¿Quieres que revise la conexión del equipo: "
                             "Wi-Fi, cable y modo avión?", self._comprobar_conexion)
         else:
-            self.sonidos.tocar("error")
+            self.sonidos.tocar("sin_internet")
             self.decir(frase)
 
     def _comprobar_conexion(self):
@@ -536,7 +665,7 @@ class Nucleo:
 
     def _avisar_evento(self, dato):
         evento, atrasado = dato
-        self.sonidos.tocar("importante")
+        self.sonidos.tocar("agenda")
         inicio = "Recordatorio que pasó mientras estaba cerrado" if atrasado else "Recordatorio"
         self.decir(f"{inicio}: {decir_evento(evento)}.")
 

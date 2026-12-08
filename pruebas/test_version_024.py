@@ -406,7 +406,7 @@ class PruebaTutorial(unittest.TestCase):
 
     def test_pasos_numerados(self):
         pasos = tutorial.pasos(config_nueva())
-        self.assertEqual(len(pasos), 14)  # introducción, 11 pasos y dos cierres (0.2.6: dictar, novedades y configuración avanzada)
+        self.assertEqual(len(pasos), 18)  # 0.2.8: cuatro pasos más. Antes: introducción, 11 pasos y dos cierres (0.2.6: dictar, novedades y configuración avanzada)
         self.assertTrue(pasos[1].startswith("1. Para dar una orden con la voz"))
         self.assertTrue(pasos[9].startswith("9. "))
 
@@ -423,7 +423,7 @@ class PruebaTutorial(unittest.TestCase):
 
         c = config_nueva()
         d = Tutorial(None, c)
-        self.assertEqual(len(d.cuadros), 14)  # 0.2.6: tres partes más
+        self.assertEqual(len(d.cuadros), 18)  # 0.2.6: tres partes más; 0.2.8: cuatro más
         for cuadro, paso in zip(d.cuadros, tutorial.pasos(c)):
             self.assertTrue(cuadro.AcceptsFocusFromKeyboard())  # Tab pasa por cada paso
             self.assertEqual(cuadro.GetValue(), paso)  # con el paso completo
@@ -450,9 +450,9 @@ class PruebaTutorial(unittest.TestCase):
 
         d = Tutorial(None, config_nueva())
         enfocables = [h for h in d.GetChildren()[0].GetChildren() if h.AcceptsFocusFromKeyboard()]
-        self.assertEqual(enfocables[:14], d.cuadros)
-        self.assertIs(enfocables[14], d.no_mostrar)
-        self.assertEqual([b.GetLabel() for b in enfocables[15:]], ["&Leer de nuevo", "&Practicar ahora", "&Cerrar"])
+        self.assertEqual(enfocables[:18], d.cuadros)
+        self.assertIs(enfocables[18], d.no_mostrar)
+        self.assertEqual([b.GetLabel() for b in enfocables[19:]], ["&Leer de nuevo", "&Practicar ahora", "&Cerrar"])
         self.assertEqual(enfocables[-1].GetId(), wx.ID_CANCEL)  # Escape cierra
         d.Destroy()
 

@@ -15,6 +15,9 @@ provisorios, generados con Python por generar_chasquidos(); se pueden
 reemplazar por grabaciones con el mismo nombre.
 
 Los bancos "suaves" y "claros" son pitidos generados con matemática.
+
+0.2.8: banco "identificables", un sonido distinto para cada tipo de aviso (ver
+IDENTIFICABLES y sonidos.md). Los chasquidos siguen siendo los de fábrica.
 """
 
 import logging
@@ -29,7 +32,7 @@ from .configuracion import PROYECTO, carpeta_datos
 log = logging.getLogger(__name__)
 
 FRECUENCIA_MUESTREO = 22050
-VERSION_SONIDOS = 2  # si cambia, se vuelven a generar los pitidos
+VERSION_SONIDOS = 3  # si cambia, se vuelven a generar los pitidos (3: identificables, 0.2.8)
 CARPETA_CHASQUIDOS = PROYECTO / "sonidos" / "chasquidos"
 
 # Los avisos que usa el asistente, en el orden en que se muestran en la configuración.
@@ -78,6 +81,136 @@ def _guardar_wav(ruta, muestras):
         w.writeframes(_a_bytes(muestras))
 
 
+# ------------------------------------------------------- identificables (0.2.8)
+
+# Juego de sonidos originales (CC0, generados aquí), uno por cada tipo de aviso,
+# pensado para aprenderlo de memoria:
+#   tonos que suben = empezar o abrir; tonos que bajan = terminar o cerrar;
+#   dos notas alegres = éxito; una nota grave = error; un clic suave = cambio pequeño.
+# Con los chasquidos (de fábrica), los 7 avisos de siempre siguen siendo chasquidos y
+# estos suenan solo en los avisos nuevos (sin internet, abrir y cerrar ventana,
+# dictado, autocorrección, búsquedas y agenda). Con el banco "identificables" suenan todos.
+IDENTIFICABLES = {
+    "empezar": "Empieza a escuchar: un tono corto que sube.",
+    "terminar": "Terminó de escuchar: un tono corto que baja.",
+    "ok": "Orden hecha: dos notas alegres que suben.",
+    "importante": "Orden importante hecha: tres notas alegres que suben.",
+    "pregunta": "Pide confirmación: dos notas, la segunda alta y más larga, como una pregunta.",
+    "cancelar": "Cancelado: dos notas suaves que bajan.",
+    "error": "Error o no entendió: una sola nota grave.",
+    "sin_internet": "Sin internet: una nota grave que tiembla.",
+    "abrir_ventana": "Se abre una ventana o la consola: un soplido que sube.",
+    "cerrar_ventana": "Se cierra una ventana: un soplido que baja.",
+    "dictado": "Dictado escrito: tres teclazos rápidos.",
+    "autocorreccion": "Autocorrección hecha: un clic suave.",
+    "busqueda_si": "Búsqueda con resultados: dos campanitas que suben.",
+    "busqueda_no": "Búsqueda sin resultados: una campanita y una nota grave.",
+    "agenda": "Aviso de la agenda: un timbre de dos tonos, largo.",
+}
+# Avisos nuevos de 0.2.8 que no existen en los chasquidos ni en los pitidos.
+AVISOS_NUEVOS = [a for a in IDENTIFICABLES if a not in AVISOS]
+
+
+def _tono(f_inicio, f_fin, ms, volumen=0.3, armonicos=((1, 1.0),), caida=None, temblor=0.0):
+    """Una nota (o un barrido de f_inicio a f_fin), con caída opcional y temblor."""
+    n = int(FRECUENCIA_MUESTREO * ms / 1000)
+    borde = max(1, int(FRECUENCIA_MUESTREO * 0.005))
+    fase, muestras = 0.0, []
+    total = sum(p for _, p in armonicos)
+    for i in range(n):
+        avance = i / max(1, n - 1)
+        f = f_inicio * (f_fin / f_inicio) ** avance
+        fase += 2 * math.pi * f / FRECUENCIA_MUESTREO
+        valor = sum(p * math.sin(k * fase) for k, p in armonicos) / total
+        envolvente = min(1.0, i / borde, (n - 1 - i) / borde)
+        if caida:
+            envolvente *= math.exp(-i / (FRECUENCIA_MUESTREO * caida))
+        if temblor:
+            envolvente *= 1 - temblor * (0.5 + 0.5 * math.sin(2 * math.pi * 18 * i / FRECUENCIA_MUESTREO))
+        muestras.append(valor * envolvente * volumen)
+    return muestras
+
+
+def _silencio(ms):
+    return [0.0] * int(FRECUENCIA_MUESTREO * ms / 1000)
+
+
+def _soplido(f_inicio, f_fin, ms, volumen=0.35, semilla=7):
+    """Ruido filtrado cuya altura sube o baja (un "fiu")."""
+    azar = random.Random(semilla)
+    n = int(FRECUENCIA_MUESTREO * ms / 1000)
+    r = 0.985
+    salida, y1, y2 = [], 0.0, 0.0
+    for i in range(n):
+        avance = i / max(1, n - 1)
+        f = f_inicio * (f_fin / f_inicio) ** avance
+        a1 = -2 * r * math.cos(2 * math.pi * f / FRECUENCIA_MUESTREO)
+        x = azar.uniform(-1, 1)
+        y = (1 - r) * x - a1 * y1 - r * r * y2
+        y1, y2 = y, y1
+        envolvente = math.sin(math.pi * avance)  # entra y sale suave
+        salida.append(y * envolvente)
+    pico = max(abs(m) for m in salida) or 1.0
+    return [m / pico * volumen for m in salida]
+
+
+def _clic(volumen=0.35, semilla=3, frecuencia=2400):
+    azar = random.Random(semilla)
+    n = int(FRECUENCIA_MUESTREO * 0.012)
+    ruido = [azar.uniform(-1, 1) * math.exp(-i / (FRECUENCIA_MUESTREO * 0.0015)) for i in range(n)]
+    filtrado = _resonador(ruido, frecuencia, 1200)
+    pico = max(abs(m) for m in filtrado) or 1.0
+    return [m / pico * volumen for m in filtrado]
+
+
+CAMPANA = ((1, 1.0), (2, 0.4), (3, 0.15))
+REDONDO = ((1, 1.0), (2, 0.25))
+GRAVE = ((1, 1.0), (2, 0.5), (3, 0.3), (4, 0.15))
+
+
+def muestras_identificable(nombre):
+    """Las muestras del sonido identificable 'nombre'."""
+    if nombre == "empezar":
+        return _tono(520, 1040, 110, 0.3, REDONDO)
+    if nombre == "terminar":
+        return _tono(1040, 520, 110, 0.3, REDONDO)
+    if nombre == "ok":  # do y mi
+        return _tono(1046, 1046, 70, 0.3, CAMPANA, caida=0.08) + _tono(1318, 1318, 110, 0.3, CAMPANA, caida=0.09)
+    if nombre == "importante":  # do, mi y sol
+        return (_tono(1046, 1046, 65, 0.3, CAMPANA, caida=0.08) + _tono(1318, 1318, 65, 0.3, CAMPANA, caida=0.08)
+                + _tono(1568, 1568, 150, 0.3, CAMPANA, caida=0.12))
+    if nombre == "pregunta":  # sol y re, con la voz que sube al final
+        return _tono(784, 784, 80, 0.28, REDONDO) + _silencio(20) + _tono(1100, 1250, 170, 0.28, REDONDO)
+    if nombre == "cancelar":  # mi y do, suaves
+        return _tono(659, 659, 80, 0.25, REDONDO) + _tono(523, 523, 120, 0.22, REDONDO, caida=0.12)
+    if nombre == "error":  # una nota grave
+        return _tono(196, 196, 230, 0.4, GRAVE, caida=0.25)
+    if nombre == "sin_internet":  # grave que tiembla
+        return _tono(220, 185, 420, 0.38, GRAVE, temblor=0.8)
+    if nombre == "abrir_ventana":
+        return _soplido(500, 2600, 170, 0.32)
+    if nombre == "cerrar_ventana":
+        return _soplido(2600, 500, 170, 0.32)
+    if nombre == "dictado":  # tres teclazos
+        return (_clic(0.4, 11, 1800) + _silencio(45) + _clic(0.4, 12, 2000) + _silencio(45)
+                + _clic(0.4, 13, 1700))
+    if nombre == "autocorreccion":  # un clic suave
+        return _clic(0.25, 5, 3000)
+    if nombre == "busqueda_si":  # dos campanitas que suben
+        return _tono(1568, 1568, 120, 0.22, CAMPANA, caida=0.07) + _tono(2093, 2093, 220, 0.22, CAMPANA, caida=0.1)
+    if nombre == "busqueda_no":  # campanita y nota grave
+        return _tono(1568, 1568, 120, 0.22, CAMPANA, caida=0.07) + _silencio(30) + _tono(262, 262, 220, 0.32, GRAVE,
+                                                                                         caida=0.2)
+    if nombre == "agenda":  # timbre de dos tonos, largo
+        return (_tono(1318, 1318, 380, 0.3, CAMPANA, caida=0.35) + _tono(1046, 1046, 600, 0.3, CAMPANA, caida=0.45))
+    raise KeyError(nombre)
+
+
+def generar_identificables(carpeta):
+    for nombre in IDENTIFICABLES:
+        _guardar_wav(carpeta / "identificables" / f"{nombre}.wav", muestras_identificable(nombre))
+
+
 # ------------------------------------------------------------------ pitidos
 
 def _pitido(notas, multiplicador, armonicos, volumen):
@@ -103,6 +236,7 @@ def generar_pitidos(carpeta):
     for banco, (mult, armonicos, volumen) in BANCOS_PITIDOS.items():
         for nombre, notas in NOTAS.items():
             _guardar_wav(carpeta / banco / f"{nombre}.wav", _pitido(notas, mult, armonicos, volumen))
+    generar_identificables(carpeta)
     (carpeta / "version.txt").write_text(str(VERSION_SONIDOS), encoding="utf-8")
 
 
@@ -228,6 +362,12 @@ class Sonidos:
         banco = banco or self.config.get("sonidos", "banco")
         if banco == "ninguno":
             return None
+        if aviso in AVISOS_NUEVOS:  # 0.2.8: estos solo existen como identificables
+            if banco != "identificables" and not self.config.get("sonidos", "identificables"):
+                return None
+            banco = "identificables"
+        if banco == "identificables":
+            return self.carpeta / "identificables" / f"{aviso}.wav"
         if banco == "chasquidos":
             cantidad = self.cantidad_chasquidos(aviso)
             return self.archivo_chasquidos(cantidad) if cantidad else None
