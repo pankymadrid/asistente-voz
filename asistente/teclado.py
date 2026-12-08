@@ -10,6 +10,9 @@
 - Tecla + Shift + Q: cierra el asistente.
 - Atajos de la versión 0.2.3 (ver atajos.py): Tecla + F11, F12, Insert (o
   Bloq Mayús), R y Escape. Se cambian en la configuración.
+- Tecla + Barra espaciadora (0.2.6): dictar en la casilla con foco. Mientras
+  se mantienen apretadas escucha; al soltar una de las dos, escribe. Escape,
+  mientras se dicta, cancela.
 
 La tecla nunca se bloquea: NVDA sigue recibiendo Control y se calla, así el
 micrófono no escucha a NVDA. Solo se bloquean Enter, Escape, Q y las teclas de
@@ -54,6 +57,7 @@ class Detector:
         self._escuchando = False
         self._shift = set()
         self._bloqueadas = set()
+        self._dictando = None  # tecla del atajo de dictar mientras se dicta (0.2.6)
 
     def evento(self, vk, abajo, t):
         if vk in VK_SHIFTS:
@@ -67,6 +71,19 @@ class Detector:
 
         if vk == self.vk:
             return self._evento_tecla(abajo, t), False
+
+        # Dictado (0.2.6): al soltar la tecla del atajo, termina; Escape lo cancela.
+        if self._dictando is not None:
+            if not abajo and vk == self._dictando:
+                self._dictando = None
+                self._bloqueadas.discard(vk)
+                return ["dictar_terminar"], True
+            if abajo and vk == self._dictando:
+                return [], True  # repetición automática
+            if abajo and vk == VK_ESCAPE:
+                self._dictando = None
+                self._bloqueadas.add(vk)
+                return ["dictar_cancelar"], True
 
         # Cualquier otra tecla.
         if not abajo:
@@ -92,6 +109,9 @@ class Detector:
             acciones.append("cancelar")
         elif vk in self.atajos and not self._shift:
             acciones.append(self.atajos[vk])
+            if self.atajos[vk] == "atajo_dictar":
+                acciones = ["dictar_empezar"]
+                self._dictando = vk
         if acciones:
             self._bloqueadas.add(vk)
             return acciones, True
@@ -112,6 +132,10 @@ class Detector:
         if not self._abajo:
             return []
         self._abajo = False
+        if self._dictando is not None:  # soltó la tecla del asistente antes que la barra
+            self._bloqueadas.add(self._dictando)  # que la barra no llegue sola al programa
+            self._dictando = None
+            return ["dictar_terminar"]
         if self._escuchando:
             self._escuchando = False
             return ["terminar"]

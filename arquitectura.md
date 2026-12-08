@@ -470,6 +470,50 @@ Manda version-0.2.5.md.
 - Sin rutas fijas al equipo de construcción. Las DLL de Visual C++ que pide el programa van dentro; win32ui
   (único que pedía mfc140u.dll) queda excluido en asistente.spec.
 
+## Novedades de la versión 0.2.6
+
+Manda version-0.2.6.md.
+
+### COM sin comtypes (com.py)
+- `Interfaz` llama métodos COM por su número en la tabla virtual con ctypes (UI Automation, Core Audio,
+  IPolicyConfig). `crear(clsid, iid)` con CoCreateInstance; `VARIANT` de 24 bytes con `.valor()`.
+
+### Dictado (dictado.py, teclado.py, nucleo.py)
+- `Detector`: con Control derecho apretado, la tecla "atajo_dictar" (barra espaciadora) manda `dictar_empezar` al
+  bajar y `dictar_terminar` al soltarla o al soltar Control; Escape manda `dictar_cancelar`. La tecla se bloquea.
+- `foco_editable()`: UI Automation (GetFocusedElement y propiedades ControlType, IsEnabled, IsKeyboardFocusable,
+  ValuePattern.IsReadOnly, ClassName) y `decidir()`; respaldo con el cursor de texto (GetGUIThreadInfo). Linux: pyatspi.
+- `convertir()` pasa las palabras de dictado a signos; `escribir()` usa SendInput con KEYEVENTF_UNICODE (Linux: xdotool).
+- `Nucleo.dictar()` pregunta (o escribe directo con dictado/sin_confirmar) y revisa que la ventana no haya cambiado.
+
+### Confirmar con vuelta atrás (nucleo.preguntar_con_reversa)
+- Hace el cambio, pregunta "si me escuchas..." y, con un threading.Timer, manda el evento "reversa" a los 15 segundos.
+  Confirmar lo deja; cancelar o vencer lo deshace. Lo usan la salida de sonido y el micrófono.
+
+### Acciones nuevas (acciones_nuevas.py)
+- `AccionesNuevas` es una clase base de `Acciones` (actuar.py), para no agrandar más actuar.py. Guarda el contexto
+  de la última búsqueda y de Wikipedia en `nucleo.contexto`.
+- buscar_archivos.py: `interpretar()` saca tipo, mes y "que digan"; Windows Search con ADODB
+  (Provider=Search.CollatorDSO), rutas desde System.ItemUrl (las "Display" vienen traducidas, como C:\Usuarios) y la
+  fecha desde os.stat (el índice la guarda en hora universal). Respaldo: búsqueda simple con 8 segundos de límite.
+- internet.py (buscadores) y wikipedia.py (API REST page/summary y extracts, con User-Agent genérico).
+- info_archivo.py: selección del Explorador y del escritorio con Shell.Application (ventana por HWND; escritorio con
+  FindWindowSW), formato con SHGetFileInfo, rutas de programas por App Paths, menú Inicio (.lnk) y Program Files.
+- sistema.py: netsh (salida en codificación OEM), Bluetooth con Windows.Devices.Radios por PowerShell, Core Audio
+  (IMMDeviceEnumerator, IAudioEndpointVolume) e IPolicyConfig (interfaz no documentada de Windows, la misma que usan
+  los programas de audio conocidos) para cambiar el dispositivo predeterminado. Linux: nmcli, bluetoothctl, pactl.
+- servicios.py: `SERVICIOS` (13 conexiones, todas apagadas en el ESQUEMA de configuracion.py), Open-Meteo,
+  mindicador.cl, RSS, radio-browser y MINSAL. `SinConexion` → "No hay conexión a internet".
+
+### Ventanas
+- ventana_avanzada.py: `ConfiguracionAvanzada`, con desplazamiento, una casilla "Activar" y campos por conexión.
+  Las claves van a credenciales.py (tipo "conexion"). ventana_config.py suma "Escribir el dictado sin preguntar",
+  el buscador y el botón "Configuración avanzada...".
+
+### Más liviano
+- diccionario.py importa sqlite3 y urllib.request dentro de las funciones; los módulos nuevos se importan al usarse.
+- asistente.spec: más excludes y upx=False.
+
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

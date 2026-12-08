@@ -40,10 +40,13 @@ def pasos(config):
         t("tutorial.paso_recomendaciones", atajo=_atajo(config, "recomendaciones", tecla)),
         t("tutorial.paso_tutorial", atajo=_atajo(config, "tutorial", tecla)),
         t("tutorial.paso_configuracion", atajo=_atajo(config, "configuracion", tecla)),
+        t("tutorial.paso_dictar", atajo=_atajo(config, "dictar", tecla)),   # 0.2.6
+        t("tutorial.paso_novedades"),                                        # 0.2.6
         t("tutorial.paso_cerrar", tecla=tecla),
     ]
     lista += [f"{i}. {texto}" for i, texto in enumerate(numerados, 1)]
     lista.append(t("tutorial.final"))
+    lista.append(t("tutorial.final_avanzada"))  # 0.2.6: recomendación de la configuración avanzada
     return lista
 
 

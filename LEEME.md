@@ -4,7 +4,7 @@ Kuruf es un asistente de voz en español (y desde la 0.2.4 también en inglés),
 Funciona con NVDA en Windows y con Orca en Linux, solo con teclado y voz, y **sin enviar tu voz a internet**:
 la voz se convierte en texto dentro de tu computador, con Vosk.
 
-Versión actual: **0.2.5** (en pruebas).
+Versión actual: **0.2.6** (en pruebas).
 
 ## El nombre: Kuruf (provisorio)
 
@@ -46,24 +46,31 @@ mapudungun, la lengua mapuche. Es un nombre provisorio."
 - Agenda propia con avisos ("recuérdame el martes a las 10 ir al médico"), que se puede exportar a un archivo .ics.
 - Calculadora ("cuánto es 25 por 4").
 - "Qué significa [palabra]", con el Wikcionario.
+- Dictar en cualquier casilla de texto con Control derecho + Barra espaciadora (desde 0.2.6).
+- Buscar archivos ("busca mis fotos de diciembre") y saber la ruta, el tamaño o el formato del archivo marcado.
+- Buscar en internet y preguntar a Wikipedia ("quién fue Violeta Parra").
+- Redes y Wi-Fi, Bluetooth, salida de sonido y micrófonos por voz.
+- En la configuración avanzada (todo apagado de fábrica): clima, calidad del aire, monedas, noticias, podcasts,
+  radios y farmacias de turno.
 - Saludo al iniciar, despedidas, chistes, recetas chilenas y un poco de música.
 
-Preparado, pero todavía **sin conectar**: inteligencias artificiales (DeepSeek, Hugging Face y otras) y
-calendarios (Google Calendar, Outlook, iCloud y CalDAV).
+Preparado, pero todavía **sin conectar**: inteligencias artificiales (DeepSeek, Hugging Face y otras),
+calendarios (Google Calendar, Outlook, iCloud y CalDAV), bolsa, sismos, transporte, deportes, traductor y correo.
 
 ## Instalar
 
-- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.5-instalador.exe` y ábrelo con doble clic.
+- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.6-instalador.exe` y ábrelo con doble clic.
   Es un solo archivo que lo trae todo (programa, Python, reconocimiento de voz, sonidos y NVDA); no hace falta
   instalar nada antes. El instalador habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
   "Más información" y luego "Ejecutar de todas formas".
   Si ya tenías el "Asistente de voz" (0.2.4 o anterior), el instalador lo actualiza: no quedan dos programas,
   y la primera vez Kuruf copia tu configuración desde `%APPDATA%\AsistenteVoz` a `%APPDATA%\Kuruf` (la carpeta
-  vieja no se borra: puedes borrarla a mano).- **Windows portable (pendrive):** descomprime `Kuruf-0.2.5-portable.zip` en el pendrive y abre
+  vieja no se borra: puedes borrarla a mano).
+- **Windows portable (pendrive):** descomprime `Kuruf-0.2.6-portable.zip` en el pendrive y abre
   `Kuruf.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
   borra la carpeta.
 - **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete
-  `kuruf_0.2.5-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
+  `kuruf_0.2.6-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
 
 ## Probar desde el código
 
@@ -86,7 +93,7 @@ Para probar sin micrófono: `iniciar-modo-texto.bat`. Pruebas automáticas:
 - PRIVACIDAD.md: qué datos usa y dónde quedan (casi todo queda en tu equipo).
 - PERMISOS.txt: qué puede hacer en tu computador.
 - LICENCIAS.md y CREDITOS.md: licencias y agradecimientos.
-- version-0.2.5.md: lo nuevo de esta versión.
+- version-0.2.6.md: lo nuevo de esta versión.
 
 ## Licencia
 

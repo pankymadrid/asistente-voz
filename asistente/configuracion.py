@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import atajos as _atajos
 from . import proveedores_ia as _ia
+from . import servicios as _servicios
 
 log = logging.getLogger(__name__)
 
@@ -216,6 +217,14 @@ USO = {
     "personal": "Uso personal",
     "empresa": "Institución o empresa",
 }
+# Nuevo en 0.2.6: buscador para "busca en internet".
+BUSCADORES = {
+    "google": "Google",
+    "duckduckgo": "DuckDuckGo",
+    "bing": "Bing",
+    "youtube": "YouTube",
+    "wikipedia": "Wikipedia",
+}
 
 # (sección, clave): (tipo, valor por defecto, opciones o rango)
 ESQUEMA = {
@@ -263,6 +272,13 @@ ESQUEMA = {
     # Nuevo en 0.2.4 (version-0.2.4.md).
     ("general", "idioma"): ("opcion", "es", IDIOMAS),
     ("tutorial", "mostrar_al_iniciar"): ("bool", True, None),
+    # Nuevo en 0.2.6 (version-0.2.6.md).
+    ("dictado", "sin_confirmar"): ("bool", False, None),
+    ("internet", "buscador"): ("opcion", "google", BUSCADORES),
+    # Configuración avanzada: conexiones a servicios de información, todas apagadas.
+    **{("conexiones", f"{clave}_activa"): ("bool", False, None) for clave in _servicios.SERVICIOS},
+    **{("conexiones", f"{clave}_{campo}"): ("texto", "", None)
+       for clave, s in _servicios.SERVICIOS.items() for campo, _ in s.campos},
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")

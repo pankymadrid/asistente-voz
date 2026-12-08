@@ -393,6 +393,14 @@ class VentanaConfiguracion(wx.Dialog):
         self.confirmar = _choice(panel, s, t("config.confirmar"), textos.opciones("confirmacion", cfg.CONFIRMACION))
         _elegir(self.confirmar, config.get("ordenes", "confirmacion"))
 
+        # Nuevo en 0.2.6: dictado en casillas, buscador de internet y configuración avanzada.
+        self.dictado_sin_confirmar = _agregar(s, wx.CheckBox(panel, label=t("config.dictado_sin_confirmar")))
+        self.dictado_sin_confirmar.SetValue(config.get("dictado", "sin_confirmar"))
+        self.buscador = _choice(panel, s, t("config.buscador"), cfg.BUSCADORES)
+        _elegir(self.buscador, config.get("internet", "buscador"))
+        b = _agregar(s, wx.Button(panel, label=t("config.avanzada")))
+        b.Bind(wx.EVT_BUTTON, self._config_avanzada)
+
         # 9. Colores de las ventanas (se aplican al volver a abrir la ventana).
         self.colores = _choice(panel, s, t("config.colores"), textos.opciones("colores", cfg.COLORES))
         _elegir(self.colores, config.get("general", "colores"))
@@ -631,6 +639,13 @@ class VentanaConfiguracion(wx.Dialog):
             if d.ShowModal() == wx.ID_OK:
                 d.guardar_en(self._temporal)
 
+    def _config_avanzada(self, evento):
+        from .ventana_avanzada import ConfiguracionAvanzada
+
+        with ConfiguracionAvanzada(self, self._temporal) as d:
+            if d.ShowModal() == wx.ID_OK:
+                d.guardar_en(self._temporal)
+
     def _editar_atajos(self, evento):
         from .ventanas_herramientas import Atajos
 
@@ -717,6 +732,8 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("voz", "velocidad", self._velocidad)
         config.set("sonidos", "banco", _valor(self.banco))
         config.set("ordenes", "confirmacion", _valor(self.confirmar))
+        config.set("dictado", "sin_confirmar", self.dictado_sin_confirmar.GetValue())
+        config.set("internet", "buscador", _valor(self.buscador))
         config.set("general", "saludo", self._saludo)
         config.set("general", "despedidas", self._despedidas)
         self._temporal.aplicar(config)  # IA, atajos, calendario y agenda, diccionario

@@ -18,9 +18,7 @@ Dos formas (se eligen al instalar):
 import json
 import logging
 import re
-import sqlite3
 import urllib.parse
-import urllib.request
 
 from . import VERSION
 from .configuracion import PROYECTO, carpeta_datos
@@ -103,6 +101,8 @@ def definiciones_de_wikitexto(wikitexto):
 # ------------------------------------------------------------------ buscar
 
 def _buscar_local(palabra):
+    import sqlite3  # 0.2.6: se carga solo al usarlo, para iniciar más rápido
+
     ruta = diccionario_local()
     if ruta is None:
         return None
@@ -116,6 +116,8 @@ def _buscar_local(palabra):
 
 
 def _buscar_internet(palabra, tiempo=10):
+    import urllib.request  # 0.2.6: se carga solo al usarlo
+
     parametros = urllib.parse.urlencode({"action": "parse", "page": palabra, "prop": "wikitext",
                                          "format": "json", "formatversion": "2", "redirects": "1"})
     pedido = urllib.request.Request(f"{API}?{parametros}", headers={"User-Agent": AGENTE})

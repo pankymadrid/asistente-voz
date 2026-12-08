@@ -1,7 +1,8 @@
 # Política de privacidad de Kuruf
 
-Versión 1.1, del 7 de diciembre de 2026 (cambia solo el nombre: "Asistente de voz"
-pasa a llamarse Kuruf, nombre provisorio, y la carpeta de datos se llama Kuruf).
+Versión 1.2, del 8 de diciembre de 2026 (Kuruf 0.2.6: Wikipedia, búsqueda en internet
+y las conexiones de la configuración avanzada, todas apagadas de fábrica).
+La versión 1.1, del 7 de diciembre de 2026, cambió solo el nombre a Kuruf.
 
 > Esto no es asesoría legal. Está escrito pensando en la ley chilena de datos
 > personales (Ley 21.719, que según la Ley 21.855 empieza a regir el 15 de
@@ -10,7 +11,8 @@ pasa a llamarse Kuruf, nombre provisorio, y la carpeta de datos se llama Kuruf).
 ## En pocas palabras
 
 - Kuruf funciona **sin enviar nada a internet**. Tu voz se convierte en
-  texto dentro de tu computador.
+  texto dentro de tu computador. Solo usa internet cuando tú le pides algo
+  de internet (ver la sección Internet).
 - Lo que guarda (configuración, tu nombre si lo das y el registro de donante
   si lo llenas) queda **solo en tu computador**, en tu carpeta de usuario.
 - Todo es **voluntario**: descargar, instalar y usar Kuruf nunca exige
@@ -71,6 +73,17 @@ a ningún lado.
 - Las **claves** de inteligencias artificiales, si las escribes, se guardan cifradas
   en el Administrador de credenciales de Windows (o el llavero de Linux), nunca en
   config.ini. Hoy la conexión con IA está preparada pero no conectada.
+- Desde la versión 0.2.6, "qué es" y "quién fue" envían **solo el tema** a
+  Wikipedia (es.wikipedia.org, de la Fundación Wikimedia).
+- "Busca en internet" solo abre tu navegador con la búsqueda: Kuruf no envía nada;
+  el buscador que elegiste (Google de fábrica) recibe la búsqueda desde tu navegador.
+- La **búsqueda de archivos** usa el índice de Windows dentro de tu equipo: no envía nada.
+- La **configuración avanzada** trae conexiones apagadas de fábrica. Si activas una,
+  envía solo lo necesario: clima y calidad del aire, el nombre de la ciudad a Open-Meteo;
+  monedas, nada personal a mindicador.cl; farmacias, la lista se descarga del Ministerio de
+  Salud y la comuna se filtra en tu equipo; radios, el nombre de la radio a radio-browser.info;
+  noticias y podcasts, solo se leen las direcciones RSS que tú escribes. Las claves que
+  escribas allí se guardan cifradas, como las de IA.
 - Para saber si hay conexión, Kuruf le pregunta a Windows, sin enviar nada.
 - Si más adelante conectas una IA por internet (opción de la configuración), lo
   que le pidas a esa IA se enviará a la empresa que elijas, con sus propias reglas

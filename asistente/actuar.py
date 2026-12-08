@@ -22,6 +22,7 @@ from pathlib import Path
 from . import agenda as agenda_mod
 from . import atajos, calculadora, diccionario, entretencion, fechas, lectura, textos
 from . import entender as entender_mod
+from .acciones_nuevas import AccionesNuevas
 from .entender import normalizar
 from .textos import t
 
@@ -195,7 +196,7 @@ def escribir_texto(texto):
     ctypes.windll.user32.SendInput(len(entradas), arreglo, ctypes.sizeof(INPUT))
 
 
-class Acciones:
+class Acciones(AccionesNuevas):
     def __init__(self, nucleo, simular=False):
         self.nucleo = nucleo
         self.simular = simular
@@ -646,9 +647,11 @@ class Acciones:
         otra_vez = atajos.combinacion(self.config, "recomendaciones", tecla) or tecla
         consola = atajos.combinacion(self.config, "consola", tecla) or t("actuar.di_consola")
         tutorial = atajos.combinacion(self.config, "tutorial", tecla) or t("actuar.di_tutorial")
+        dictar = atajos.combinacion(self.config, "dictar", tecla)
         paginas = [
             t("actuar.recomendaciones_1", tecla=tecla, atajos="; ".join(atajos.describir(self.config, tecla)),
-              otra_vez=otra_vez, tutorial=tutorial),
+              otra_vez=otra_vez, tutorial=tutorial)
+            + (" " + t("actuar.recomendaciones_dictar", dictar=dictar) if dictar else ""),
             t("actuar.ordenes") + " " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
                                                if o.nivel < 4 and o.ayuda) + ".",
             t("actuar.recomendaciones_3", consola=consola),

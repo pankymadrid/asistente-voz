@@ -147,6 +147,7 @@ class AppAsistente(wx.App):
         n.al_abrir_ayuda = lambda: wx.CallAfter(self.abrir_ayuda)
         n.al_preguntar_cerrar = lambda: wx.CallAfter(self.preguntar_cerrar)
         n.al_abrir_tutorial = lambda: wx.CallAfter(self.abrir_tutorial)
+        n.al_abrir_avanzada = lambda: wx.CallAfter(self.abrir_avanzada)  # 0.2.6
         n.detector = Detector(VK_TECLAS[n.config.get("teclado", "tecla")],
                               DOBLE_TOQUE[n.config.get("teclado", "doble_toque")])
         n.detector.atajos = atajos.mapa(n.config)
@@ -294,6 +295,21 @@ class AppAsistente(wx.App):
         finally:
             self._ventana.Destroy()
             self._ventana = None
+
+    def abrir_avanzada(self):
+        """Nuevo en 0.2.6: "abre la configuración avanzada" (conexiones a servicios)."""
+        from .ventana_avanzada import ConfiguracionAvanzada
+
+        n = self.nucleo
+        dialogo = ConfiguracionAvanzada(self._ventana or self.marco, n.config)
+        try:
+            wx.CallAfter(traer_al_frente, dialogo)
+            if dialogo.ShowModal() == wx.ID_OK:
+                dialogo.guardar_en(n.config)
+                n.config.guardar()
+                n.enviar("decir", t("bandeja.guardada"))
+        finally:
+            dialogo.Destroy()
 
     def aplicar_configuracion(self):
         n = self.nucleo

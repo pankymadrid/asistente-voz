@@ -129,6 +129,24 @@ Revisado el 7 de diciembre de 2026.
 pero es un nombre provisorio: se consultará con organizaciones mapuche antes de usarlo como definitivo (ver
 CREDITOS.md). El repositorio de GitHub sigue llamándose asistente-voz por ahora.
 
+### Nuevo en la versión 0.2.6: Wikipedia y conexiones a internet
+
+Revisado el 8 de diciembre de 2026. **No se agregó ninguna biblioteca nueva**: todo usa Python, pywin32 y ctypes.
+Los datos se consultan en internet y no se distribuyen dentro del programa.
+
+| Fuente | Licencia o condiciones | Cómo se cumple |
+|---|---|---|
+| Wikipedia en español (es.wikipedia.org), API REST y API de MediaWiki | Textos **CC BY-SA 4.0** (y GFDL) | Kuruf dice "Según Wikipedia" antes de leer y ofrece abrir el artículo. No guarda ni distribuye los textos. Si algún día se guardan artículos para usar sin internet, deben ir con CC BY-SA y el crédito |
+| Open-Meteo (clima, ubicación y calidad del aire) | Datos **CC BY 4.0**; la API gratuita es para uso no comercial | Kuruf dice "Datos de Open-Meteo". Si el proyecto llega a cobrar, revisar el plan comercial de Open-Meteo |
+| mindicador.cl (dólar, euro, UF, UTM) | Servicio gratuito; los datos vienen del Banco Central de Chile | Kuruf dice "Fuente: mindicador.cl" |
+| radio-browser.info (radios) | Datos de dominio público (la base de datos es libre) | Solo se usa la dirección de la radio; el audio lo abre el reproductor del equipo |
+| MINSAL, farmacias de turno (midas.minsal.cl) | Datos públicos del Ministerio de Salud de Chile | Kuruf dice "Fuente: Ministerio de Salud" |
+| Noticias y podcasts por RSS | Cada medio tiene sus condiciones | Solo se leen títulos de la dirección que la persona elige; no viene ninguna de fábrica |
+| IPolicyConfig (cambiar la salida de sonido) | Interfaz interna, no documentada, de Windows | No es una pieza de código de terceros: se llama a Windows. Puede dejar de funcionar en una versión futura de Windows |
+
+Todas las conexiones vienen **apagadas**: solo se consultan si la persona las activa en la configuración avanzada.
+Google, DuckDuckGo, Bing y YouTube no se consultan desde Kuruf: solo se abre el navegador con la búsqueda.
+
 ### Piezas que podríamos usar o reutilizar
 
 | Pieza | Licencia | Detalle |

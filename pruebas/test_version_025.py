@@ -40,7 +40,7 @@ def valores(archivo):
 class PruebaNombre(unittest.TestCase):
     def test_nombre_y_version(self):
         self.assertEqual(NOMBRE, "Kuruf")
-        self.assertEqual(VERSION, "0.2.5")
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 5))  # 0.2.6 sigue con Kuruf
 
     def test_kuruf_listo(self):
         self.assertEqual(textos.t("nucleo.listo"), "Kuruf listo.")

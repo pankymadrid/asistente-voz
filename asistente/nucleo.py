@@ -13,7 +13,7 @@ import queue
 import threading
 import time
 
-from . import conexion, entretencion, permiso_sistema, textos
+from . import conexion, dictado, entretencion, permiso_sistema, textos
 from .actuar import Acciones
 from .agenda import Agenda, decir_evento
 from .entender import normalizar
@@ -47,6 +47,7 @@ class Nucleo:
         self.al_abrir_consola = lambda: self.decir(t("nucleo.consola_solo_normal"))
         self.al_preguntar_cerrar = None  # ventana "¿Seguro?"; si no hay, se pregunta con la voz
         self.al_abrir_ayuda = lambda: self.decir(t("nucleo.ayuda_en_config"))
+        self.al_abrir_avanzada = lambda: self.decir(t("avanzada.solo_normal"))  # 0.2.6
         self.al_abrir_tutorial = lambda: self.decir(self.texto_tutorial())  # sin ventanas: se dice
         self.al_listo = lambda: None   # después del saludo (abre el tutorial, si corresponde)
         self.saludo_dicho = threading.Event()
@@ -66,6 +67,15 @@ class Nucleo:
         self._vigilando = False
         self._cola = queue.Queue()
         self._hilo = None
+        # Dictado en casillas (0.2.6).
+        self.foco_editable = dictado.foco_editable
+        self.ventana_activa = dictado.ventana_activa
+        self.escribir_dictado = dictado.escribir
+        self._dictado = None          # ventana donde se empezó a dictar
+        self._ultimo_dictado = None   # (ventana, hora, terminó en línea nueva)
+        # Resultados y contexto de las órdenes nuevas de 0.2.6 (búsqueda, Wikipedia, archivo).
+        self.contexto = {}
+        self._reversa = None          # cambio que se deshace solo si no se confirma (sonido, micrófono)
 
     # ------------------------------------------------------------ arranque
 
@@ -144,6 +154,8 @@ class Nucleo:
                 self._avisar_evento(dato)
             elif tipo == "practicar":
                 self.empezar_practica()
+            elif tipo == "reversa":
+                self._vencer_reversa(dato)
         except Exception:
             log.exception("Error atendiendo %s", tipo)
             self.sonidos.tocar("error")
@@ -245,6 +257,15 @@ class Nucleo:
         elif accion == "atajo_configuracion":
             self.voz.callar()
             self.al_abrir_configuracion()
+        elif accion == "dictar_empezar":
+            self._dictar_empezar()
+        elif accion == "dictar_terminar":
+            self._dictar_terminar()
+        elif accion == "dictar_cancelar":
+            if self._dictado is not None:
+                self._dictado = None
+                self.oido.cancelar()
+                self.sonidos.tocar("cancelar")
         elif accion == "atajo_recomendaciones":
             self.decir(self.acciones.recomendaciones())
         elif accion == "atajo_cerrar":
@@ -283,6 +304,69 @@ class Nucleo:
         texto = self.oido.terminar()
         self.sonidos.tocar("terminar")
         self.procesar_texto(texto)
+
+    # ------------------------------------------------------------ dictado (0.2.6)
+
+    def _dictar_empezar(self):
+        """Control derecho + Barra espaciadora: si el foco está en una casilla de texto, escucha."""
+        self.voz.callar()
+        self._dictado = None
+        if self.foco_editable() is False:
+            self.sonidos.tocar("error")
+            self.decir(t("dictado.no_se_puede"))
+            return
+        if not self.oido.listo:
+            self.sonidos.tocar("error")
+            self.decir(t("nucleo.preparando_voz"))
+            return
+        if self.oido.escuchando:
+            self.oido.cancelar()
+        try:
+            self.oido.empezar(self.config.get("microfono", "nombre"))
+        except Exception:
+            log.exception("No se pudo abrir el micrófono para dictar")
+            self.sonidos.tocar("error")
+            self.decir(t("nucleo.sin_microfono"))
+            return
+        self._dictado = self.ventana_activa()
+        self.sonidos.tocar("empezar")
+
+    def _dictar_terminar(self):
+        if self._dictado is None and not self.oido.escuchando:
+            return
+        ventana, self._dictado = self._dictado, None
+        texto = self.oido.terminar()
+        self.sonidos.tocar("terminar")
+        self.dictar(texto, ventana)
+
+    def dictar(self, texto, ventana=None):
+        """Convierte lo dictado (punto, coma, nueva línea...) y lo escribe, confirmando antes
+        salvo que en la configuración se eligió escribir sin confirmar."""
+        piezas = dictado.convertir(texto, textos.actual())
+        if not piezas:
+            self.sonidos.tocar("error")
+            self.decir(t("nucleo.no_escuche"))
+            return
+        ultimo = self._ultimo_dictado
+        if (piezas[0][0] == "texto" and ultimo and ventana and ultimo[0] == ventana
+                and time.time() - ultimo[1] < 600 and not ultimo[2]):
+            piezas[0] = ("texto", " " + piezas[0][1])  # sigue la frase anterior: separa con un espacio
+        descripcion = dictado.describir(piezas, textos.actual())
+
+        def escribir():
+            if ventana and self.ventana_activa() != ventana:
+                self.sonidos.tocar("error")
+                self.decir(t("dictado.ventana_cambio"))
+                return
+            self.acciones._hacer("dictado", descripcion, lambda: self.escribir_dictado(piezas))
+            fin = piezas[-1][1] if piezas[-1][0] == "texto" else ""
+            self._ultimo_dictado = (ventana, time.time(), fin.endswith("\n"))
+            self._avisar_hecho(t("dictado.escrito"), True)
+
+        if self.config.get("dictado", "sin_confirmar"):
+            escribir()
+        else:
+            self._preguntar(t("dictado.pregunta", texto=descripcion), escribir)
 
     # ------------------------------------------------------------ órdenes
 
@@ -484,6 +568,42 @@ class Nucleo:
 
     # ------------------------------------------------------------ preguntas
 
+    def preguntar_con_reversa(self, frase, al_confirmar, al_vencer, segundos=15):
+        """Nuevo en 0.2.6: pregunta "¿me escuchas?" después de un cambio que podría dejar a la
+        persona sin oír (otra salida de sonido) o sin ser oída (otro micrófono). Si no confirma
+        con la tecla + Enter antes de 'segundos', o cancela, se deshace el cambio."""
+        token = object()
+        self._reversa = {"token": token, "al_vencer": al_vencer}
+
+        def confirmar():
+            self._reversa = None
+            al_confirmar()
+
+        self._preguntar(frase, confirmar, instrucciones=False)
+
+        def vencer():
+            if self._hilo is not None:
+                self.enviar("reversa", token)
+            else:
+                self.manejar("reversa", token)
+
+        temporizador = threading.Timer(segundos, vencer)
+        temporizador.daemon = True
+        temporizador.start()
+        return token
+
+    def _vencer_reversa(self, token):
+        r = self._reversa
+        if r is None or r["token"] is not token:
+            return  # ya se confirmó o se deshizo
+        self._reversa = None
+        if self.pendiente is not None:
+            self._quitar_pendiente()
+        try:
+            r["al_vencer"]()
+        except Exception:
+            log.exception("No se pudo deshacer el cambio")
+
     def _preguntar(self, frase, al_confirmar, instrucciones=True):
         self.pendiente = (al_confirmar, time.time())
         if self.detector is not None:
@@ -523,6 +643,9 @@ class Nucleo:
             return
         self._quitar_pendiente()
         self.voz.callar()
+        if self._reversa is not None:  # cancelar un cambio de sonido o micrófono lo deshace
+            self._vencer_reversa(self._reversa["token"])
+            return
         modo = self.config.get("ordenes", "confirmacion")
         if modo in ("sonido", "mixta", "ambos"):
             self.sonidos.tocar("cancelar")

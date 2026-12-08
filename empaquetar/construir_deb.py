@@ -59,7 +59,10 @@ DEPENDENCIAS = [
 # speech-dispatcher va en Depends (más fuerte que Recommends): sin él el asistente no habla.
 # xclip sirve para "lee la selección" y "lee lo copiado".
 # libsecret-tools (secret-tool) guarda las claves de IA cifradas en el llavero (0.2.3).
-RECOMIENDA = ["orca", "xclip | xsel", "libsecret-tools"]
+# 0.2.6: xdotool escribe el dictado; python3-pyatspi revisa si el foco es una casilla de texto;
+# plocate busca archivos; network-manager (nmcli) y bluez (bluetoothctl) para redes y Bluetooth.
+RECOMIENDA = ["orca", "xclip | xsel", "libsecret-tools", "xdotool", "python3-pyatspi", "plocate",
+              "network-manager", "bluez"]
 
 DESCRIPCION = """Kuruf, asistente de voz accesible para personas ciegas
  Escucha órdenes por voz mientras se mantiene apretada una tecla (doble toque

@@ -30,7 +30,10 @@ a = Analysis(
     # 0.2.5: win32ui (Pythonwin, ventanas MFC) no se usa y es lo único que pedía mfc140u.dll,
     # que no viene en un Windows limpio. Sin él no hace falta instalar el Visual C++ Redistributable:
     # vcruntime140.dll, vcruntime140_1.dll y msvcp140.dll ya van dentro del programa.
-    excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib", "PIL", "win32ui", "pythonwin", "win32uiole", "dde"],
+    excludes=["tkinter", "matplotlib", "PyInstaller", "Xlib", "PIL", "win32ui", "pythonwin", "win32uiole", "dde",
+              # 0.2.6: piezas de Python y de wx que Kuruf no usa (más liviano para equipos con pocos recursos).
+              "setuptools", "pkg_resources", "pip", "lib2to3", "idlelib", "test", "pydoc_data", "xmlrpc",
+              "wx.lib", "wx.py", "wx.tools", "pyatspi"],
     noarchive=False,
 )
 
@@ -50,12 +53,12 @@ pyz = PYZ(a.pure)
 
 asistente = EXE(
     pyz, [s for s in a.scripts if s[0] != "modo_texto"],
-    exclude_binaries=True, name="Kuruf", console=False,
+    exclude_binaries=True, name="Kuruf", console=False, upx=False,  # 0.2.6: sin UPX (los antivirus lo marcan)
     icon=ICONO, version=VERSION, contents_directory=".",
 )
 texto = EXE(
     pyz, [s for s in a.scripts if s[0] != "iniciar"],
-    exclude_binaries=True, name="Kuruf-texto", console=True,
+    exclude_binaries=True, name="Kuruf-texto", console=True, upx=False,
     icon=ICONO, version=VERSION, contents_directory=".",
 )
-coll = COLLECT(asistente, texto, a.binaries, a.datas, name="Kuruf")
+coll = COLLECT(asistente, texto, a.binaries, a.datas, name="Kuruf", upx=False)

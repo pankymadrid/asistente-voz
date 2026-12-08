@@ -13,6 +13,11 @@ Por defecto (version-0.2.3.md):
   - Control derecho + Escape: si hay una pregunta o un dictado esperando, lo
     cancela; si no, abre la ventana para cerrar el asistente ("¿Seguro?").
   - Control derecho + T: abre el tutorial (nuevo en 0.2.4).
+  - Control derecho + Barra espaciadora: dictar en la casilla de texto con foco,
+    mientras se mantiene apretado (nuevo en 0.2.6). Control + Espacio se usa en
+    algunos programas (autocompletar en editores, cambio de idioma del teclado
+    en chino o japonés, ibus o fcitx en Linux), pero casi siempre con el Control
+    izquierdo, que sigue funcionando igual. Si choca, se cambia en Atajos.
 Todos se cambian en la configuración. Solo se toma el Control derecho: con el
 Control izquierdo, las teclas siguen haciendo lo de siempre en cada programa.
 """
@@ -50,6 +55,8 @@ ATAJOS = {
     "cerrar": ("Cerrar el asistente (pregunta antes; si hay algo esperando, lo cancela)", "escape"),
     # Nuevo en 0.2.4.
     "tutorial": ("Abrir el tutorial", "t"),
+    # Nuevo en 0.2.6: se mantiene apretado mientras se dicta.
+    "dictar": ("Dictar en la casilla de texto (mantener apretado mientras hablas)", "espacio"),
 }
 OPCIONES = {"auto": "Automática: Insert, o Bloq Mayús si NVDA usa Insert",
             **{k: v[0] for k, v in TECLAS.items()}}

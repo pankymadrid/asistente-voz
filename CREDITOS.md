@@ -43,6 +43,17 @@ Usa o se inspira en estos proyectos libres. Gracias a sus autores.
 - **Feriados de Chile** (desde 0.2.3): calculados por el proyecto según las leyes chilenas
   (entre ellas la Ley 19.668 de feriados trasladables).
 
+## Fuentes de datos en internet (desde la versión 0.2.6)
+
+Todas vienen apagadas; se usan solo si se activan en la configuración avanzada (Wikipedia, al preguntar "qué es").
+
+- **Wikipedia en español.** Textos de sus colaboradores, con licencia **CC BY-SA 4.0**. https://es.wikipedia.org
+  Kuruf siempre dice "Según Wikipedia".
+- **Open-Meteo** (clima y calidad del aire). Datos con licencia **CC BY 4.0**. https://open-meteo.com
+- **mindicador.cl** (valor del dólar, euro, UF y UTM), con datos del Banco Central de Chile. https://mindicador.cl
+- **Radio Browser** (radios por internet), base de datos libre de la comunidad. https://www.radio-browser.info
+- **Ministerio de Salud de Chile** (farmacias de turno). https://midas.minsal.cl
+
 ## Herramientas para armar el instalador y el paquete (desde la versión 0.2.1)
 
 - **PyInstaller.** Del equipo de PyInstaller. GPL 2 o posterior con excepción para el bootloader.

@@ -337,7 +337,8 @@ class PruebaAtajos(unittest.TestCase):
         d = self.detector()
         self.assertEqual(d.atajos, {0x7A: "atajo_titulo", 0x7B: "atajo_consola", 0x2D: "atajo_configuracion",
                                     0x52: "atajo_recomendaciones", VK_ESCAPE: "atajo_cerrar",
-                                    0x54: "atajo_tutorial"})  # Control derecho + T, nuevo en 0.2.4
+                                    0x54: "atajo_tutorial",  # Control derecho + T, nuevo en 0.2.4
+                                    0x20: "atajo_dictar"})  # Control derecho + Barra espaciadora, 0.2.6
 
     def test_tecla_de_nvda(self):
         self.assertEqual(atajos.tecla_configuracion_automatica({"bloq_mayus", "insert"}), "insert")
