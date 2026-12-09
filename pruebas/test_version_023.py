@@ -339,7 +339,8 @@ class PruebaAtajos(unittest.TestCase):
                                     0x52: "atajo_recomendaciones", VK_ESCAPE: "atajo_cerrar",
                                     0x54: "atajo_tutorial",  # Control derecho + T, nuevo en 0.2.4
                                     0x20: "atajo_dictar",  # Control derecho + Barra espaciadora, 0.2.6
-                                    0x55: "atajo_ultimo", 0x4C: "atajo_leer_dictado"})  # U y L, 0.2.8
+                                    0x55: "atajo_ultimo", 0x4C: "atajo_leer_dictado",  # U y L, 0.2.8
+                                    0x4D: "atajo_microfono", 0x78: "atajo_salida"})  # M y F9, 0.2.9
 
     def test_tecla_de_nvda(self):
         self.assertEqual(atajos.tecla_configuracion_automatica({"bloq_mayus", "insert"}), "insert")

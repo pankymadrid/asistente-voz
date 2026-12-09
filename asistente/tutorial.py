@@ -55,6 +55,8 @@ def pasos(config):
         _paso_releer(config, tecla),                                         # 0.2.8
         t("tutorial.paso_consola_028", atajo=_atajo(config, "sugerencias", tecla)),  # 0.2.8
         t("tutorial.paso_sonidos"),                                          # 0.2.8
+        t("tutorial.paso_dispositivos", microfono=_atajo(config, "microfono", tecla),  # 0.2.9
+          salida=_atajo(config, "salida", tecla)),
         t("tutorial.paso_cerrar", tecla=tecla),
     ]
     lista += [f"{i}. {texto}" for i, texto in enumerate(numerados, 1)]

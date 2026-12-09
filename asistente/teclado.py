@@ -19,12 +19,22 @@ micrófono no escucha a NVDA. Solo se bloquean Enter, Escape, Q y las teclas de
 los atajos cuando forman parte de un atajo del asistente.
 
 En Windows se usa un gancho de teclado de bajo nivel (WH_KEYBOARD_LL), como NVDA.
+
+0.2.9: el gancho responde muy rápido (solo anota la acción en la cola del núcleo;
+el trabajo se hace en otro hilo). Windows quita en silencio los ganchos que
+tardan demasiado; por eso se vuelve a instalar cada minuto, sin dejar ningún
+momento sin gancho. Al recibir un atajo, Kuruf pasa su permiso de poner
+ventanas adelante (ver foco.py). Si el programa del frente corre como
+administrador, Windows no le entrega sus teclas a un programa normal: ahí los
+atajos de Kuruf no llegan (se explica en la ayuda).
 """
 
 import ctypes
 import logging
 import sys
 import threading
+
+from . import foco
 
 log = logging.getLogger(__name__)
 
@@ -33,10 +43,13 @@ VK_RETURN = 0x0D
 VK_ESCAPE = 0x1B
 VK_Q = 0x51
 VK_SHIFTS = (0xA0, 0xA1, 0x10)
+REINSTALAR_GANCHO_MS = 60000  # 0.2.9: por si Windows quitó el gancho
 MAX_TOQUE_MS = 350  # un toque más largo que esto no cuenta como toque
 # 0.2.8: atajos que solo existen sin lector de pantalla (con NVDA se usan los de NVDA,
 # así que la tecla sigue de largo al programa).
 ATAJOS_SIN_LECTOR = {"atajo_leer_dictado"}
+# 0.2.9: atajos que con Shift hacen lo contrario (micrófono y salida anteriores).
+ATAJOS_CON_SHIFT = {"atajo_microfono", "atajo_salida"}
 
 
 class Detector:
@@ -111,6 +124,8 @@ class Detector:
             acciones.append("confirmar")
         elif vk == VK_ESCAPE and self.esperando_confirmacion:
             acciones.append("cancelar")
+        elif vk in self.atajos and self._shift and self.atajos[vk] in ATAJOS_CON_SHIFT:
+            acciones.append(self.atajos[vk] + "_anterior")
         elif (vk in self.atajos and not self._shift
               and not (self.hay_lector and self.atajos[vk] in ATAJOS_SIN_LECTOR)):
             acciones.append(self.atajos[vk])
@@ -185,6 +200,7 @@ class GanchoTeclado(threading.Thread):
         kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
         WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP = 0x100, 0x101, 0x104, 0x105
+        WM_TIMER = 0x113
         LLKHF_INJECTED = 0x10
 
         def procesar(codigo, wparam, lparam):
@@ -194,6 +210,8 @@ class GanchoTeclado(threading.Thread):
                     try:
                         acciones, bloquear = self.detector.evento(
                             k.vkCode, wparam in (WM_KEYDOWN, WM_SYSKEYDOWN), k.time)
+                        if acciones and any(a.startswith("atajo_") for a in acciones):
+                            foco.permitir_primer_plano()  # 0.2.9: la ventana podrá ir al frente
                         for a in acciones:
                             self.al_accion(a)
                         if bloquear:
@@ -211,9 +229,20 @@ class GanchoTeclado(threading.Thread):
             self._listo.set()
             return
         self._listo.set()
+        self.reinstalado = 0
+        user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+        user32.SetTimer(None, 0, REINSTALAR_GANCHO_MS, None)
         mensaje = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(mensaje), None, 0, 0) > 0:
-            pass
+            if mensaje.message == WM_TIMER:
+                # El nuevo se pone antes de sacar el viejo: no queda ningún momento
+                # sin gancho, y como no se leen mensajes entre medio, ninguna tecla
+                # pasa dos veces.
+                nuevo = user32.SetWindowsHookExW(13, self._procesar, kernel32.GetModuleHandleW(None), 0)
+                if nuevo:
+                    user32.UnhookWindowsHookEx(gancho)
+                    gancho = nuevo
+                    self.reinstalado += 1
         user32.UnhookWindowsHookEx(gancho)
 
     def iniciar(self):

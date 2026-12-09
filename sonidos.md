@@ -1,4 +1,4 @@
-# Sonidos de Kuruf (versión 0.2.8)
+# Sonidos de Kuruf (versión 0.2.9)
 
 Kuruf avisa con sonidos cortos, además de la voz. Todos los sonidos identificables los genera
 el propio Kuruf con Python (asistente/sonidos.py) y son **CC0 1.0** (dominio público).
@@ -40,6 +40,7 @@ el propio Kuruf con Python (asistente/sonidos.py) y son **CC0 1.0** (dominio pú
 | busqueda_si | Búsqueda con resultados | Dos campanitas que suben |
 | busqueda_no | Búsqueda sin resultados | Una campanita y una nota grave |
 | agenda | Aviso de la agenda | Un timbre de dos tonos, largo |
+| cambio_dispositivo | Cambiaste de micrófono (Control derecho + M) o de salida de sonido (Control derecho + F9) | Un clic y dos notas que se alternan |
 
 ## Cómo aprenderlos
 

@@ -28,6 +28,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from . import red
 from .configuracion import carpeta_datos
 from .diccionario import AGENTE, definiciones_de_wikitexto
 
@@ -83,7 +84,7 @@ def construir(origen, salida, al_avanzar=None):
 
 def descargar(ruta, al_avanzar=None):
     pedido = urllib.request.Request(VOLCADO, headers={"User-Agent": AGENTE})
-    with urllib.request.urlopen(pedido, timeout=60) as r, open(ruta, "wb") as f:
+    with red.abrir(pedido, 60) as r, open(ruta, "wb") as f:
         total = 0
         while True:
             bloque = r.read(1 << 20)

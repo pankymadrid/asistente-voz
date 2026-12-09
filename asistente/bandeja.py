@@ -68,21 +68,36 @@ def crear_icono(archivo=None):
     return _dibujar_k()
 
 
-def traer_al_frente(ventana):
-    """Pone la ventana adelante aunque el asistente esté en segundo plano."""
-    ventana.Raise()
+def traer_al_frente(ventana, foco=None, intento=0):
+    """Pone la ventana adelante, con el foco del teclado, aunque el asistente esté en
+    segundo plano y otro programa esté al frente (0.2.9: ver foco.py). 'foco' es el
+    control que debe quedar con el foco (por ejemplo la casilla de la consola)."""
+    from . import foco as modulo_foco
+
+    try:
+        if not ventana:
+            return
+        if ventana.IsIconized():
+            ventana.Iconize(False)
+        ventana.Raise()
+    except RuntimeError:
+        return  # la ventana ya se cerró
     if sys.platform != "win32":
+        if foco:
+            foco.SetFocus()
         return
-    user32 = ctypes.windll.user32
     hwnd = ventana.GetHandle()
-    adelante = user32.GetForegroundWindow()
-    hilo_adelante = user32.GetWindowThreadProcessId(adelante, None)
-    hilo_propio = ctypes.windll.kernel32.GetCurrentThreadId()
-    unidos = hilo_adelante != hilo_propio and user32.AttachThreadInput(hilo_propio, hilo_adelante, True)
-    user32.BringWindowToTop(hwnd)
-    user32.SetForegroundWindow(hwnd)
-    if unidos:
-        user32.AttachThreadInput(hilo_propio, hilo_adelante, False)
+    paso = modulo_foco.forzar_primer_plano(hwnd)
+    if foco:
+        try:
+            foco.SetFocus()
+        except RuntimeError:
+            pass
+    if paso is None and intento < 3:
+        log.warning("La ventana %r no pasó al frente; reintento", ventana.GetTitle())
+        wx.CallLater(150, traer_al_frente, ventana, foco, intento + 1)
+        return
+    log.info("Ventana al frente: %r (%s)", ventana.GetTitle(), paso or "Windows no lo permitió")
 
 
 class IconoBandeja(wx.adv.TaskBarIcon):
@@ -404,14 +419,13 @@ class AppAsistente(wx.App):
 
     def abrir_consola(self):
         if self._consola:
-            traer_al_frente(self._consola)
-            self._consola.orden.SetFocus()
+            traer_al_frente(self._consola, self._consola.orden)
             return
         self._consola = herramientas.Consola(self.marco, self.nucleo)
         self._consola.Bind(wx.EVT_WINDOW_DESTROY, self._consola_cerrada)
         self._consola.Show()
-        wx.CallAfter(traer_al_frente, self._consola)
-        wx.CallAfter(self._consola.orden.SetFocus)
+        traer_al_frente(self._consola, self._consola.orden)
+        wx.CallAfter(traer_al_frente, self._consola, self._consola.orden)
 
     def cerrar_consola_si_esta_al_frente(self):
         """Control derecho + Escape con la consola al frente: se cierra solo la consola.

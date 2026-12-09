@@ -182,6 +182,7 @@ class Consola(wx.Dialog):
         self.respuestas = wx.TextCtrl(panel, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2)
         s.Add(self.respuestas, 1, wx.EXPAND | wx.ALL, 12)
         cerrar = wx.Button(panel, wx.ID_CANCEL, t("boton.cerrar"))
+        self.boton_cerrar = cerrar
         s.Add(cerrar, 0, wx.ALL | wx.ALIGN_RIGHT, 12)
         descripciones.describir_clave(self.orden, "consola_orden")
         descripciones.describir_clave(self.mantener, "consola_mantener")
@@ -232,7 +233,8 @@ class Consola(wx.Dialog):
 
     def _tecla(self, evento):
         codigo = evento.GetKeyCode()
-        en_orden = wx.Window.FindFocus() is self.orden
+        con_foco = wx.Window.FindFocus()
+        en_orden = con_foco is self.orden
         if codigo == wx.WXK_ESCAPE:
             if self._eleccion is not None:
                 self._eleccion = None
@@ -245,6 +247,12 @@ class Consola(wx.Dialog):
                 self._elegir_sugerencia()
                 return
             self._enviar(None)  # Enter o Control derecho + Enter
+            return
+        # 0.2.9: Enter en "Mantener abierta" o en las respuestas también envía lo escrito.
+        if (codigo in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and con_foco is not self.boton_cerrar
+                and self.orden.GetValue().strip()):
+            self._enviar(None)
+            self.orden.SetFocus()
             return
         if en_orden and codigo == self._vk_sugerencias() and tecla_asistente_apretada(self.config):
             self._otra_sugerencia()
@@ -408,7 +416,9 @@ class Consola(wx.Dialog):
         self._completar = None
         self._eleccion = None
         if not texto:
+            log.info("Consola: Enter con la casilla vacía")
             return
+        log.info("Consola: envío %r", texto)
         self.historial.agregar(texto)
         self.orden.ChangeValue("")
         self.respuestas.AppendText(t("consola.tu", texto=texto) + "\n")

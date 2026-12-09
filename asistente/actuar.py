@@ -666,6 +666,7 @@ class Acciones(Acciones028, AccionesNuevas):
             t("actuar.ordenes") + " " + ", ".join(o.ayuda for o in self.nucleo.entendedor.ordenes
                                                if o.nivel < 4 and o.ayuda) + ".",
             self._recomendaciones_028(tecla),  # 0.2.8
+            self.recomendaciones_029(tecla),  # 0.2.9
             t("actuar.recomendaciones_3", consola=consola),
         ]
         texto = paginas[self._recomendacion % len(paginas)]
@@ -684,6 +685,13 @@ class Acciones(Acciones028, AccionesNuevas):
                        atajo=atajos.combinacion(self.config, "leer_dictado", tecla) or tecla)
         sugerencias = atajos.combinacion(self.config, "sugerencias", tecla) or tecla
         return t("ayuda.novedades_028", ultimo=ultimo, releer=releer, sugerencias=sugerencias)
+
+    def recomendaciones_029(self, tecla):
+        """0.2.9: cambio rápido de micrófono y de salida, ventanas al frente y administrador."""
+        microfono = atajos.combinacion(self.config, "microfono", tecla) or tecla
+        salida = atajos.combinacion(self.config, "salida", tecla) or tecla
+        return t("ayuda.novedades_029", microfono=microfono, salida=salida,
+                 administrador=t("ayuda.administrador"))
 
     def accion_recomendaciones(self, intencion, confirmado):
         self._recomendacion = 0

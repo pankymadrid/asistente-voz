@@ -19,6 +19,8 @@ import re
 import urllib.parse
 import urllib.request
 
+from . import red
+
 log = logging.getLogger(__name__)
 
 TIEMPO = 10
@@ -39,7 +41,7 @@ def _agente():
 def _json(url):
     pedido = urllib.request.Request(url, headers={"User-Agent": _agente()})
     try:
-        with urllib.request.urlopen(pedido, timeout=TIEMPO) as r:
+        with red.abrir(pedido, TIEMPO) as r:  # 0.2.9: certificado seguro
             return json.loads(r.read().decode("utf-8"))
     except OSError as e:
         raise SinConexion() from e

@@ -111,19 +111,11 @@ def elegir_archivo(assets, tipo):
 # ------------------------------------------------------------------ internet
 
 def contexto_seguro():
-    """Certificados de Windows más los de certifi (va dentro de Kuruf).
+    """Certificados de Windows más los de certifi, siempre verificando.
+    0.2.9: es el mismo de todas las conexiones de Kuruf (ver red.py)."""
+    from . import red
 
-    Python no descarga por su cuenta los certificados intermedios que le faltan a
-    Windows (Windows sí lo hace), y entonces GitHub fallaba con
-    CERTIFICATE_VERIFY_FAILED aunque el navegador funcionara. Se sigue verificando
-    siempre: nunca se apaga la revisión del certificado."""
-    contexto = ssl.create_default_context()
-    try:
-        import certifi
-        contexto.load_verify_locations(cafile=certifi.where())
-    except (ImportError, OSError, ssl.SSLError):
-        logging.getLogger(__name__).info("Sin certifi: uso solo los certificados de Windows.")
-    return contexto
+    return red.contexto_seguro()
 
 
 def _abrir(url, aceptar="application/vnd.github+json"):

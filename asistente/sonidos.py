@@ -32,7 +32,7 @@ from .configuracion import PROYECTO, carpeta_datos
 log = logging.getLogger(__name__)
 
 FRECUENCIA_MUESTREO = 22050
-VERSION_SONIDOS = 3  # si cambia, se vuelven a generar los pitidos (3: identificables, 0.2.8)
+VERSION_SONIDOS = 4  # si cambia, se vuelven a generar los pitidos (3: identificables, 0.2.8; 4: cambio de dispositivo, 0.2.9)
 CARPETA_CHASQUIDOS = PROYECTO / "sonidos" / "chasquidos"
 
 # Los avisos que usa el asistente, en el orden en que se muestran en la configuración.
@@ -106,6 +106,8 @@ IDENTIFICABLES = {
     "busqueda_si": "Búsqueda con resultados: dos campanitas que suben.",
     "busqueda_no": "Búsqueda sin resultados: una campanita y una nota grave.",
     "agenda": "Aviso de la agenda: un timbre de dos tonos, largo.",
+    # 0.2.9: Control derecho + M y Control derecho + F9.
+    "cambio_dispositivo": "Cambio de micrófono o de salida de sonido: un clic y dos notas que se alternan.",
 }
 # Avisos nuevos de 0.2.8 que no existen en los chasquidos ni en los pitidos.
 AVISOS_NUEVOS = [a for a in IDENTIFICABLES if a not in AVISOS]
@@ -203,6 +205,9 @@ def muestras_identificable(nombre):
                                                                                          caida=0.2)
     if nombre == "agenda":  # timbre de dos tonos, largo
         return (_tono(1318, 1318, 380, 0.3, CAMPANA, caida=0.35) + _tono(1046, 1046, 600, 0.3, CAMPANA, caida=0.45))
+    if nombre == "cambio_dispositivo":  # un clic (enchufar) y dos notas que se alternan
+        return (_clic(0.35, 21, 2400) + _silencio(30) + _tono(880, 880, 70, 0.26, REDONDO)
+                + _tono(660, 660, 70, 0.26, REDONDO) + _tono(880, 880, 110, 0.26, REDONDO, caida=0.1))
     raise KeyError(nombre)
 
 

@@ -287,6 +287,12 @@ class Nucleo:
         elif accion == "atajo_ultimo":
             self.voz.callar()
             self.decir_ultimo()
+        elif accion in ("atajo_microfono", "atajo_microfono_anterior"):  # 0.2.9
+            self.voz.callar()
+            self.cambio_rapido().microfono(-1 if accion.endswith("_anterior") else 1)
+        elif accion in ("atajo_salida", "atajo_salida_anterior"):  # 0.2.9
+            self.voz.callar()
+            self.cambio_rapido().salida(-1 if accion.endswith("_anterior") else 1)
         elif accion == "atajo_leer_dictado":
             self.voz.callar()
             self.leer_ultimo_dictado()
@@ -302,6 +308,14 @@ class Nucleo:
                 self.al_preguntar_cerrar()
             else:
                 self._preguntar(t("cerrar.pregunta"), self.cerrar_con_despedida)
+
+    def cambio_rapido(self):
+        """0.2.9: Control derecho + M y Control derecho + F9 (ver cambio_rapido.py)."""
+        if getattr(self, "_cambio_rapido", None) is None:
+            from .cambio_rapido import CambioRapido
+
+            self._cambio_rapido = CambioRapido(self)
+        return self._cambio_rapido
 
     def cerrar_con_despedida(self):
         self.decir(self.despedida())

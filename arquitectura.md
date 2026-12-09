@@ -532,6 +532,19 @@ Manda version-0.2.6.md.
   (herramientas/firmar_release.py), instalación silenciosa con /REABRIR=1 y --actualizado.
 - **instalador.iss:** versión instalada (Reparar, Actualizar o avisar si es más nueva) y estilo oscuro.
 
+## Novedades de la versión 0.2.9
+
+- **proteccion.py:** en Windows, faulthandler revisa solo el hilo de la falla (`TODOS_LOS_HILOS`): recorrer
+  los otros hilos ante el aviso de COM 0x8001010d cerraba Kuruf al abrir la consola.
+- **foco.py:** `forzar_primer_plano` (SetForegroundWindow, AttachThreadInput y la tecla Alt) y
+  `permitir_primer_plano` (AllowSetForegroundWindow desde el gancho). bandeja.traer_al_frente lo usa para
+  todas las ventanas y reintenta tres veces.
+- **teclado.py:** el gancho se reinstala cada minuto (WM_TIMER en su propio hilo); ATAJOS_CON_SHIFT.
+- **red.py:** contexto TLS compartido (Windows + certifi, siempre verificando) para todas las conexiones.
+- **cambio_rapido.py:** Control derecho + M (micrófono de Kuruf) y Control derecho + F9 (salida de Windows).
+- **instalador.iss:** IdiomaAnterior (no pregunta el idioma al actualizar) y CerrarKuruf en PrepareToInstall
+  (WM_QUERYENDSESSION y WM_ENDSESSION con ENDSESSION_CLOSEAPP; lo vuelve a abrir con DebeReabrir).
+
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

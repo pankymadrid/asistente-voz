@@ -91,9 +91,11 @@ def _agente():
 def leer_url(url, tiempo=TIEMPO_ESPERA):
     import urllib.request
 
+    from . import red
+
     pedido = urllib.request.Request(url, headers={"User-Agent": _agente()})
     try:
-        with urllib.request.urlopen(pedido, timeout=tiempo) as r:
+        with red.abrir(pedido, tiempo) as r:  # 0.2.9: certificado seguro
             return r.read()
     except OSError as e:
         raise SinConexion() from e

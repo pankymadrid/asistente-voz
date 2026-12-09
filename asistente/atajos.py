@@ -18,6 +18,9 @@ Por defecto (version-0.2.3.md):
     (con NVDA se usan sus propios atajos; nuevo en 0.2.8).
   - Control derecho + flecha abajo, solo dentro de la consola: otras
     sugerencias del autocorrector (nuevo en 0.2.8).
+  - Control derecho + M: el siguiente micrófono; con Shift, el anterior (0.2.9).
+  - Control derecho + F9: la siguiente salida de sonido; con Shift, la anterior
+    (0.2.9). No se usa la S: en muchos programas Control + S es guardar.
   - Control derecho + Barra espaciadora: dictar en la casilla de texto con foco,
     mientras se mantiene apretado (nuevo en 0.2.6). Control + Espacio se usa en
     algunos programas (autocompletar en editores, cambio de idioma del teclado
@@ -69,7 +72,12 @@ ATAJOS = {
     "ultimo": ("Decir qué fue lo último que hice (otra vez: lo anterior)", "u"),
     "leer_dictado": ("Leer lo último que dictaste (solo si no hay lector de pantalla)", "l"),
     "sugerencias": ("En la consola: otras sugerencias para la palabra", "flecha_abajo"),
+    # Nuevo en 0.2.9: con Shift, al anterior.
+    "microfono": ("Cambiar al siguiente micrófono (con Shift: al anterior)", "m"),
+    "salida": ("Cambiar a la siguiente salida de sonido (con Shift: a la anterior)", "f9"),
 }
+# 0.2.9: atajos que también funcionan con Shift (van al anterior: 'atajo_<nombre>_anterior').
+CON_SHIFT = {"microfono", "salida"}
 # Atajos que solo funcionan dentro de la consola (no se toman en todo Windows).
 SOLO_CONSOLA = {"sugerencias"}
 OPCIONES = {"auto": "Automática: Insert, o Bloq Mayús si NVDA usa Insert",

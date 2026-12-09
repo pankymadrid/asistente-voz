@@ -118,11 +118,13 @@ def _buscar_local(palabra):
 def _buscar_internet(palabra, tiempo=10):
     import urllib.request  # 0.2.6: se carga solo al usarlo
 
+    from . import red
+
     parametros = urllib.parse.urlencode({"action": "parse", "page": palabra, "prop": "wikitext",
                                          "format": "json", "formatversion": "2", "redirects": "1"})
     pedido = urllib.request.Request(f"{API}?{parametros}", headers={"User-Agent": AGENTE})
     try:
-        with urllib.request.urlopen(pedido, timeout=tiempo) as r:
+        with red.abrir(pedido, tiempo) as r:  # 0.2.9: certificado seguro
             datos = json.loads(r.read().decode("utf-8"))
     except OSError as e:
         raise SinConexion() from e

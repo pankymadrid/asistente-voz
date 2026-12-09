@@ -20,6 +20,14 @@ log = logging.getLogger(__name__)
 
 AVISO_CADA_SEGUNDOS = 10  # no repetir el aviso si se juntan muchos errores seguidos
 
+# 0.2.9: en Windows, faulthandler también salta con avisos inocentes de COM (por
+# ejemplo 0x8001010d, cuando NVDA pregunta por una ventana nueva). Con
+# all_threads=True recorría los otros hilos mientras seguían trabajando (el
+# autocorrector cargando numpy al abrir la consola) y eso mismo provocaba un
+# "access violation" que cerraba Kuruf: la consola quedaba sin responder.
+# Revisar solo el hilo de la falla es seguro.
+TODOS_LOS_HILOS = sys.platform != "win32"
+
 _avisar = None
 _ultimo_aviso = 0.0
 _archivo_fallas = None
@@ -66,7 +74,7 @@ def instalar(carpeta=None, avisar=None):
             _archivo_fallas = open(carpeta / "fallas.log", "a", encoding="utf-8")
             _archivo_fallas.write(f"---- {time.strftime('%Y-%m-%d %H:%M:%S')} inicio ----\n")
             _archivo_fallas.flush()
-            faulthandler.enable(_archivo_fallas, all_threads=True)
+            faulthandler.enable(_archivo_fallas, all_threads=TODOS_LOS_HILOS)
         except Exception:
             log.exception("No se pudo activar faulthandler")
 

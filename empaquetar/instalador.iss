@@ -39,6 +39,13 @@
 ;  10. Código de agradecimiento (opcional).
 ;  11. Instalación.
 ;  12. Pantalla final: "Hacer un donativo" y "Abrir Kuruf y el tutorial ahora".
+;
+; Versión 0.2.9:
+;   - Al actualizar no se vuelve a preguntar el idioma: se usa el que ya estaba
+;     elegido (config.ini de Kuruf o, si no está, el del instalador anterior).
+;   - Si Kuruf está abierto, el instalador lo dice en voz alta, lo cierra solo (igual
+;     que Windows al apagar: Kuruf se despide y se cierra bien) y lo vuelve a abrir
+;     al terminar. Así no aparece la pantalla de "cerrar aplicaciones" por Kuruf.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -211,6 +218,8 @@ es.SinMarcar=sin marcar
 en.SinMarcar=not checked
 es.Abriendo=Abriendo el instalador de Kuruf.
 en.Abriendo=Opening the Kuruf installer.
+es.CierroKuruf=Kuruf está abierto: lo cierro para actualizarlo y lo vuelvo a abrir al terminar.
+en.CierroKuruf=Kuruf is open: I am closing it to update it, and I will open it again when it is done.
 ; ---- Lo que se dice en cada página (%1 y %2 los completa el instalador).
 es.HablaBienvenida=Bienvenida al instalador de Kuruf, el asistente de voz accesible, versión %1. Este instalador habla. Teclas: F5 repite lo último que dije, F6 lee todo el texto de la página, Control me calla y Tab recorre las opciones. Para seguir, aprieta Alt más S, el botón Siguiente. Para salir, aprieta Escape.
 en.HablaBienvenida=Welcome to the installer of Kuruf, the accessible voice assistant, version %1. This installer talks. Keys: F5 repeats the last thing I said, F6 reads the whole page, Control silences me and Tab moves through the options. To continue, press Alt plus N, the Next button. To exit, press Escape.
@@ -365,6 +374,9 @@ const
   SAPI_ASINCRONO = 1;
   SAPI_INTERRUMPIR = 2;
   RETRASO_NVDA = 700;   { ms: NVDA lee primero el foco y después la explicación de la página }
+  WM_QUERYENDSESSION = $0011;
+  WM_ENDSESSION = $0016;
+  ENDSESSION_CLOSEAPP = 1;
 
 { ------------------------------------------------------------------ voz }
 
@@ -403,6 +415,7 @@ var
   TextoPendiente: String;
   ControlAnterior: TWinControl;
   EstadoAnterior: String;
+  KurufCerrado: Boolean;   { 0.2.9: el instalador cerró Kuruf y lo vuelve a abrir }
 
 function SinAmpersand(Texto: String): String;
 begin
@@ -661,7 +674,64 @@ end;
 { [Run]: volver a abrir Kuruf después de una actualización automática (/REABRIR=1). }
 function DebeReabrir: Boolean;
 begin
-  Result := ExpandConstant('{param:REABRIR|0}') = '1';
+  { 0.2.9: también si el instalador cerró Kuruf (ver CerrarKuruf). }
+  Result := (ExpandConstant('{param:REABRIR|0}') = '1') or KurufCerrado;
+end;
+
+{ ------------------------------------------- idioma ya elegido (0.2.9) }
+
+{ El idioma que ya se usaba: el de Kuruf (config.ini) o el del instalador anterior. '' si no hay. }
+function IdiomaAnterior: String;
+begin
+  Result := '';
+  if VersionInstalada = '' then
+    exit;
+  Result := Lowercase(Trim(GetIniString('general', 'idioma', '',
+    ExpandConstant('{userappdata}\Kuruf\config.ini'))));
+  if (Result <> 'es') and (Result <> 'en') then
+    if not RegQueryStringValue(HKEY_CURRENT_USER, CLAVE_DESINSTALAR, 'Inno Setup: Language', Result) then
+      Result := '';
+  if (Result <> 'es') and (Result <> 'en') then
+    Result := '';
+end;
+
+{ ------------------------------------------- cerrar Kuruf abierto (0.2.9) }
+
+{ Si Kuruf está abierto, se cierra como lo hace Windows al apagar (WM_QUERYENDSESSION y
+  WM_ENDSESSION con ENDSESSION_CLOSEAPP): Kuruf se despide y se cierra bien. Así no aparece
+  la pantalla de "cerrar aplicaciones". Devuelve True si quedó cerrado. }
+function CerrarKuruf: Boolean;
+var
+  Ventana: HWND;
+  Intentos: Integer;
+begin
+  Result := False;
+  if not ProcesoActivo('Kuruf.exe') then
+    exit;
+  Ventana := FindWindowByWindowName('Kuruf');
+  if Ventana = 0 then
+    exit;
+  Hablar(Msg('CierroKuruf'));
+  SendMessage(Ventana, WM_QUERYENDSESSION, 0, ENDSESSION_CLOSEAPP);
+  SendMessage(Ventana, WM_ENDSESSION, 1, ENDSESSION_CLOSEAPP);
+  for Intentos := 1 to 40 do
+  begin
+    if not ProcesoActivo('Kuruf.exe') then
+    begin
+      Result := True;
+      exit;
+    end;
+    Sleep(250);
+  end;
+end;
+
+function PrepareToInstall(var NecesitaReiniciar: Boolean): String;
+begin
+  Result := '';
+  { En la actualización automática, Kuruf ya se cerró solo. }
+  if WizardSilent then
+    exit;
+  KurufCerrado := CerrarKuruf;
 end;
 
 { ------------------------------------------------------- idioma (0.2.4) }
@@ -1072,10 +1142,13 @@ begin
   Result := True;
   IniciarVoz;
   DetectarLector;
-  { 0.2.4: lo primero es elegir el idioma (salvo que ya venga /LANG=, o sea silenciosa). }
+  { 0.2.4: lo primero es elegir el idioma (salvo que ya venga /LANG=, o sea silenciosa).
+    0.2.9: al actualizar no se pregunta: se usa el que ya estaba elegido. }
   if (ExpandConstant('{param:LANG|}') = '') and not WizardSilent then
   begin
-    Idioma := ElegirIdioma;
+    Idioma := IdiomaAnterior;
+    if Idioma = '' then
+      Idioma := ElegirIdioma;
     if Idioma = '' then
     begin
       Result := False;  { cerró la ventana de idioma: no se instala }
@@ -1179,6 +1252,9 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 begin
+  { 0.2.9: si el instalador cerró Kuruf, ya lo volvió a abrir: no se abre otra vez. }
+  if (CurPageID = wpFinished) and KurufCerrado and (WizardForm.RunList.Items.Count > 0) then
+    WizardForm.RunList.Checked[0] := False;
   if CurPageID = wpSelectTasks then
     WizardForm.SelectTasksLabel.Caption := Msg('SelectTasks');
   if CurPageID <> wpWelcome then
