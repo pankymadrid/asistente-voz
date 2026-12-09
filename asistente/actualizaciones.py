@@ -30,6 +30,7 @@ import hashlib
 import json
 import logging
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,14 @@ def es_mas_nueva(version, actual=VERSION):
 def resumen(texto, maximo=240):
     """Resumen corto de la descripción de la Release (sin marcas de Markdown)."""
     lineas = []
-    for linea in (texto or "").splitlines():
+    todas = (texto or "").splitlines()
+    # Si hay un título "Novedades" (o "What's new"), el resumen empieza ahí: lo útil
+    # es lo que trae la versión, no la presentación general de Kuruf.
+    for i, linea in enumerate(todas):
+        if re.match(r"\s*#+.*(novedades|what.?s new)", linea, re.IGNORECASE):
+            todas = todas[i:]
+            break
+    for linea in todas:
         linea = re.sub(r"[#*_`>\[\]]", "", linea).strip(" -\t")
         linea = re.sub(r"\(https?://[^)]*\)", "", linea)
         if linea:
@@ -102,9 +110,25 @@ def elegir_archivo(assets, tipo):
 
 # ------------------------------------------------------------------ internet
 
+def contexto_seguro():
+    """Certificados de Windows más los de certifi (va dentro de Kuruf).
+
+    Python no descarga por su cuenta los certificados intermedios que le faltan a
+    Windows (Windows sí lo hace), y entonces GitHub fallaba con
+    CERTIFICATE_VERIFY_FAILED aunque el navegador funcionara. Se sigue verificando
+    siempre: nunca se apaga la revisión del certificado."""
+    contexto = ssl.create_default_context()
+    try:
+        import certifi
+        contexto.load_verify_locations(cafile=certifi.where())
+    except (ImportError, OSError, ssl.SSLError):
+        logging.getLogger(__name__).info("Sin certifi: uso solo los certificados de Windows.")
+    return contexto
+
+
 def _abrir(url, aceptar="application/vnd.github+json"):
     pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE, "Accept": aceptar})
-    return urllib.request.urlopen(pedido, timeout=TIEMPO_ESPERA)
+    return urllib.request.urlopen(pedido, timeout=TIEMPO_ESPERA, context=contexto_seguro())
 
 
 def leer_releases(url=API):

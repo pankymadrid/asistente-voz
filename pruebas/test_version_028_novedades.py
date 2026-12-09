@@ -223,6 +223,21 @@ class PruebaActualizaciones(unittest.TestCase):
         self.assertEqual(actualizaciones.buscar(True, releases, "0.2.8")["version"], "0.3.0")
         self.assertIsNone(actualizaciones.buscar(False, releases, "0.2.9"))
 
+    def test_resumen_empieza_en_novedades(self):
+        cuerpo = ("## Kuruf 0.2.9 (en pruebas)\n\n**Kuruf** es un asistente de voz.\n\n"
+                  "### Novedades de la 0.2.9\n\n- Arreglo del micrófono.")
+        self.assertEqual(actualizaciones.resumen(cuerpo), "Novedades de la 0.2.9 Arreglo del micrófono.")
+        self.assertEqual(actualizaciones.resumen("Solo texto"), "Solo texto")
+
+    def test_contexto_seguro_verifica_y_suma_certifi(self):
+        import ssl
+        contexto = actualizaciones.contexto_seguro()
+        self.assertEqual(contexto.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(contexto.check_hostname)
+        with mock.patch("urllib.request.urlopen") as abrir:
+            actualizaciones._abrir("https://ejemplo.invalid")
+        self.assertIsInstance(abrir.call_args.kwargs["context"], ssl.SSLContext)
+
     def test_elegir_archivo(self):
         assets = [{"name": "Kuruf-0.2.9-portable.zip"}, {"name": "Kuruf-0.2.9-instalador.exe"},
                   {"name": "kuruf_0.2.9_amd64.deb"}]
