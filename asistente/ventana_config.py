@@ -393,6 +393,14 @@ class VentanaConfiguracion(wx.Dialog):
             panel, label=t("config.tono")))
         self.tono.SetValue(config.get("microfono", "tono"))
         self._d(self.tono, "tono")
+        # 0.2.10: bajar el volumen de los demás programas mientras Kuruf escucha.
+        self.atenuar = _agregar(s, wx.CheckBox(panel, label=t("config.atenuar")))
+        self.atenuar.SetValue(config.get("sonido", "atenuar"))
+        self._d(self.atenuar, "atenuar")
+        self.atenuar_porcentaje = _choice(panel, s, t("config.atenuar_porcentaje"),
+                                          textos.opciones("atenuar", cfg.ATENUAR_PORCENTAJE))
+        _elegir(self.atenuar_porcentaje, config.get("sonido", "atenuar_porcentaje"))
+        self._d(self.atenuar_porcentaje, "atenuar_porcentaje")
 
         # 4. Voz.
         self.motor = _choice(panel, s, t("config.voz"), textos.opciones("motores", cfg.MOTORES))
@@ -477,6 +485,15 @@ class VentanaConfiguracion(wx.Dialog):
         self.decir_descripciones.SetValue(config.get("general", "decir_descripciones"))
         self._d(self.decir_descripciones, "decir_descripciones")
 
+        # 0.2.10: equipos de pocos recursos.
+        _etiqueta(panel, s, t("config.rendimiento"))
+        self.liviano = _agregar(s, wx.CheckBox(panel, label=t("config.liviano")))
+        self.liviano.SetValue(config.get("rendimiento", "liviano"))
+        self._d(self.liviano, "liviano")
+        self.mantener_reconocimiento = _agregar(s, wx.CheckBox(panel, label=t("config.mantener_reconocimiento")))
+        self.mantener_reconocimiento.SetValue(config.get("rendimiento", "mantener_reconocimiento"))
+        self._d(self.mantener_reconocimiento, "mantener_reconocimiento")
+
         # 0.2.8: actualizaciones.
         _etiqueta(panel, s, t("config.actualizaciones"))
         self.actualizar_solo = _agregar(s, wx.CheckBox(panel, label=t("config.actualizar_solo")))
@@ -552,8 +569,9 @@ class VentanaConfiguracion(wx.Dialog):
     # -------------------------------------------------------- micrófono
 
     def empezar_medidores(self):
-        """Abre cada micrófono para que su punto se ilumine (solo con la ventana visible)."""
-        if self._detenida:
+        """Abre cada micrófono para que su punto se ilumine (solo con la ventana visible).
+        0.2.10: en modo liviano no se abren (el micrófono se abre solo al comprobarlo)."""
+        if self._detenida or self.config.get("rendimiento", "liviano"):
             return
         for nombre in self.mics:
             try:
@@ -595,6 +613,7 @@ class VentanaConfiguracion(wx.Dialog):
             except Exception:
                 pass
         self._pendientes.clear()
+        self._subir_volumen()
         if self._tono is not None:
             self._tono.cerrar()
             self._tono = None
@@ -670,15 +689,31 @@ class VentanaConfiguracion(wx.Dialog):
             if self.tono.GetValue():
                 self._tono = microfono.Tono(medidor)
                 self._tono.abrir()
+            self._bajar_volumen()  # 0.2.10: los demás programas bajan mientras se prueba
             self._pruebas.add(self._llamar_luego(3000, terminar))
 
         def terminar():
             if self._tono is not None:
                 self._tono.cerrar()
                 self._tono = None
+            self._subir_volumen()
             self._decir(microfono.FRASES[microfono.clasificar(medidor.maximo)])
 
         self._pruebas.add(self._llamar_luego(1800, empezar))
+
+    def _bajar_volumen(self):
+        if not getattr(self, "_volumen_bajado", False):
+            from . import atenuar
+
+            self._volumen_bajado = True
+            atenuar.global_().bajar()
+
+    def _subir_volumen(self):
+        if getattr(self, "_volumen_bajado", False):
+            from . import atenuar
+
+            self._volumen_bajado = False
+            atenuar.global_().subir()
 
     def _escucharse(self, evento):
         nombre = self.mic_elegido()
@@ -918,6 +953,11 @@ class VentanaConfiguracion(wx.Dialog):
         config.set("actualizaciones", "automaticas", self.actualizar_solo.GetValue())
         config.set("actualizaciones", "prueba", self.actualizar_prueba.GetValue())
         config.set("internet", "buscador", _valor(self.buscador))
+        # 0.2.10
+        config.set("sonido", "atenuar", self.atenuar.GetValue())
+        config.set("sonido", "atenuar_porcentaje", _valor(self.atenuar_porcentaje))
+        config.set("rendimiento", "liviano", self.liviano.GetValue())
+        config.set("rendimiento", "mantener_reconocimiento", self.mantener_reconocimiento.GetValue())
         config.set("general", "saludo", self._saludo)
         config.set("general", "despedidas", self._despedidas)
         self._temporal.aplicar(config)  # IA, atajos, calendario y agenda, diccionario

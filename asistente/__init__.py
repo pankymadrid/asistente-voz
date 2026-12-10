@@ -6,5 +6,5 @@
 Kuruf es un nombre provisorio (desde 0.2.5): viene del mapudungun "kürüf", viento.
 El paquete de Python sigue llamándose "asistente"."""
 
-VERSION = "0.2.9"
+VERSION = "0.2.10"
 NOMBRE = "Kuruf"

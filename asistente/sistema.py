@@ -12,8 +12,8 @@ Windows:
     con ctypes. Para cambiar el dispositivo predeterminado se usa IPolicyConfig,
     la interfaz que usa el propio panel de sonido de Windows (no está
     documentada, pero la usan muchos programas libres desde Windows 7).
-Linux: NetworkManager (nmcli), bluetoothctl y PulseAudio/PipeWire (pactl).
-Lo de Linux está sin probar.
+Linux: NetworkManager (nmcli), bluetoothctl y PulseAudio/PipeWire (pactl; desde
+0.2.10, si no está pactl, wpctl de PipeWire). Lo de Linux está sin probar.
 """
 
 import ctypes
@@ -412,17 +412,61 @@ def _pactl_lista(tipo):
     return lista
 
 
+def leer_wpctl_status(texto):
+    """0.2.10: de 'wpctl status' (PipeWire sin pactl): {'salida': [(id, nombre, predeterminado)],
+    'entrada': [...]}, solo de la parte Audio."""
+    resultado = {"salida": [], "entrada": []}
+    en_audio, lista = False, None
+    for linea in texto.splitlines():
+        if linea and not linea[0].isspace() and linea[0] not in "│├└":
+            en_audio = linea.strip() == "Audio"
+            lista = None
+            continue
+        if not en_audio:
+            continue
+        limpia = linea.strip(" │├└─\t")
+        if limpia.endswith(":"):
+            lista = {"Sinks:": "salida", "Sources:": "entrada"}.get(limpia)
+            continue
+        if lista is None:
+            continue
+        m = re.match(r"^(\*)?\s*(\d+)\.\s+(.+?)(?:\s+\[[^\]]*\])?\s*$", limpia)
+        if m:
+            resultado[lista].append((m.group(2), m.group(3).strip(), bool(m.group(1))))
+    return resultado
+
+
+def _wpctl(flujo):
+    _, salida = _correr(["wpctl", "status"])
+    return leer_wpctl_status(salida)["salida" if flujo == SALIDA else "entrada"]
+
+
+def _con_pactl():
+    if shutil.which("pactl"):
+        return True
+    if shutil.which("wpctl"):
+        return False
+    raise NoDisponible("pactl ni wpctl")
+
+
 def _dispositivos_linux(flujo):
+    if not _con_pactl():
+        return [(i, n) for i, n, _ in _wpctl(flujo)]
     return _pactl_lista("sinks" if flujo == SALIDA else "sources")
 
 
 def _predeterminado_linux(flujo):
+    if not _con_pactl():
+        return next(((i, n) for i, n, defecto in _wpctl(flujo) if defecto), None)
     _, ident = _correr(["pactl", "get-default-sink" if flujo == SALIDA else "get-default-source"])
     ident = ident.strip()
     return next(((i, n) for i, n in _dispositivos_linux(flujo) if i == ident), (ident, ident))
 
 
 def _cambiar_predeterminado_linux(ident):
+    if not _con_pactl():
+        _correr(["wpctl", "set-default", str(ident)])  # en PipeWire sirve para salidas y micrófonos
+        return
     es_salida = any(i == ident for i, _ in _dispositivos_linux(SALIDA))
     _correr(["pactl", "set-default-sink" if es_salida else "set-default-source", ident])
 

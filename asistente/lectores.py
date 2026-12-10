@@ -31,6 +31,21 @@ def _correr(args, tiempo=3):
 
 
 def orca_funcionando():
+    """0.2.10: se busca en /proc, sin abrir otro programa (antes, pgrep cada 3 segundos)."""
+    import os
+
+    try:
+        for pid in os.listdir("/proc"):
+            if pid.isdigit():
+                try:
+                    with open(f"/proc/{pid}/comm", encoding="utf-8", errors="replace") as f:
+                        if f.read().strip() == "orca":
+                            return True
+                except OSError:
+                    continue
+        return False
+    except OSError:
+        pass
     if not shutil.which("pgrep"):
         return False
     r = _correr(["pgrep", "-x", "orca"])

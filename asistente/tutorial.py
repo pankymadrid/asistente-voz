@@ -57,6 +57,9 @@ def pasos(config):
         t("tutorial.paso_sonidos"),                                          # 0.2.8
         t("tutorial.paso_dispositivos", microfono=_atajo(config, "microfono", tecla),  # 0.2.9
           salida=_atajo(config, "salida", tecla)),
+        t("tutorial.paso_volumen"),                                          # 0.2.10
+        t("tutorial.paso_lugares"),                                          # 0.2.10
+        t("tutorial.paso_dialogos"),                                         # 0.2.10
         t("tutorial.paso_cerrar", tecla=tecla),
     ]
     lista += [f"{i}. {texto}" for i, texto in enumerate(numerados, 1)]

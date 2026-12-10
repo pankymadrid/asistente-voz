@@ -234,6 +234,10 @@ TAMANOS_LETRA = {"24": "Grande (24 puntos, recomendada)", "28": "Más grande (28
                  "normal": "La de Windows"}
 ECO_PALABRAS = {"auto": "Sí, salvo que NVDA ya las diga (Decir palabras escritas)",
                 "siempre": "Siempre", "nunca": "Nunca"}
+# Nuevo en 0.2.10: cuánto bajan los demás programas mientras Kuruf escucha.
+ATENUAR_PORCENTAJE = {"10": "Al 10 % de su volumen", "20": "Al 20 % de su volumen (recomendado)",
+                      "30": "Al 30 % de su volumen", "40": "Al 40 % de su volumen",
+                      "50": "A la mitad de su volumen"}
 
 # (sección, clave): (tipo, valor por defecto, opciones o rango)
 ESQUEMA = {
@@ -300,6 +304,11 @@ ESQUEMA = {
     ("actualizaciones", "prueba"): ("bool", False, None),
     ("actualizaciones", "ultima_revision"): ("texto", "", None),
     ("actualizaciones", "aviso_version"): ("texto", "", None),
+    # Nuevo en 0.2.10 (version-0.2.10.md).
+    ("sonido", "atenuar"): ("bool", True, None),
+    ("sonido", "atenuar_porcentaje"): ("opcion", "20", ATENUAR_PORCENTAJE),
+    ("rendimiento", "liviano"): ("bool", False, None),
+    ("rendimiento", "mantener_reconocimiento"): ("bool", False, None),
 }
 
 VERDADERO = ("si", "sí", "true", "1", "yes")

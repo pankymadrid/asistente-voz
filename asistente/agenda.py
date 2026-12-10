@@ -74,7 +74,20 @@ class Agenda:
         self.cargar()
 
     # ---------------------------------------------------------- guardar
+    def _marca(self):
+        try:
+            s = self.archivo.stat()
+            return (s.st_mtime_ns, s.st_size)
+        except OSError:
+            return None
+
+    def cargar_si_cambio(self):
+        """0.2.10: vuelve a leer agenda.json solo si cambió (antes, cada 20 segundos)."""
+        if getattr(self, "_leida", "nada") != self._marca():
+            self.cargar()
+
     def cargar(self):
+        self._leida = self._marca()
         try:
             datos = json.loads(self.archivo.read_text(encoding="utf-8"))
             self.eventos = [Evento(e) for e in datos.get("eventos", [])]

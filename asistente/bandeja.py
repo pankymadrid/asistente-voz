@@ -35,6 +35,15 @@ ESPERA_SALUDO_MS = 60000  # el tutorial al iniciar espera el saludo hasta un min
 
 
 REVISAR_TEMA_MS = 3000  # cada cuánto se revisa si cambió el tema de Windows (0.2.5)
+REVISAR_TEMA_LIVIANO_MS = 15000  # 0.2.10: en modo liviano, cada 15 segundos
+
+
+def intervalo_tema(config):
+    """0.2.10: cada cuánto se revisa el tema y el lector de pantalla."""
+    try:
+        return REVISAR_TEMA_LIVIANO_MS if config.get("rendimiento", "liviano") else REVISAR_TEMA_MS
+    except Exception:
+        return REVISAR_TEMA_MS
 
 
 def _dibujar_k():
@@ -109,7 +118,7 @@ class IconoBandeja(wx.adv.TaskBarIcon):
         # 0.2.5: si cambia el tema (claro, oscuro o alto contraste), cambia la K.
         self.reloj_tema = wx.Timer()
         self.reloj_tema.Bind(wx.EVT_TIMER, self.revisar_tema)
-        self.reloj_tema.Start(REVISAR_TEMA_MS)
+        self.reloj_tema.Start(intervalo_tema(app.nucleo.config))
         self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, lambda e: app.abrir_configuracion())
         self.Bind(wx.EVT_MENU, lambda e: app.abrir_configuracion(), id=ID_CONFIG)
         self.Bind(wx.EVT_MENU, lambda e: app.nucleo.enviar("texto", "ayuda"), id=ID_AYUDA)
@@ -385,6 +394,11 @@ class AppAsistente(wx.App):
         n.detector.doble_ms = DOBLE_TOQUE[n.config.get("teclado", "doble_toque")]
         n.detector.atajos = atajos.mapa(n.config)
         n.voz.aplicar_config()
+        try:  # 0.2.10: reconocimiento bajo demanda o siempre cargado, y modo liviano
+            n.aplicar_rendimiento()
+            self.icono.reloj_tema.Start(intervalo_tema(n.config))
+        except Exception:
+            log.exception("No se pudo aplicar el modo liviano")
         from . import colores
 
         colores.configurar(n.config)
@@ -444,6 +458,11 @@ class AppAsistente(wx.App):
     def _consola_cerrada(self, evento):
         if evento.GetEventObject() is self._consola:
             self._consola = None
+            try:  # 0.2.10: en modo liviano, el diccionario del autocorrector se suelta al cerrarla
+                if self.nucleo.liviano():
+                    self.nucleo._autocorrector = None
+            except Exception:
+                log.exception("No se pudo soltar el autocorrector")
         evento.Skip()
 
     def abrir_ayuda(self):

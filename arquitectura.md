@@ -545,6 +545,61 @@ Manda version-0.2.6.md.
 - **instalador.iss:** IdiomaAnterior (no pregunta el idioma al actualizar) y CerrarKuruf en PrepareToInstall
   (WM_QUERYENDSESSION y WM_ENDSESSION con ENDSESSION_CLOSEAPP; lo vuelve a abrir con DebeReabrir).
 
+## Novedades de la versión 0.2.10
+
+Manda version-0.2.10.md.
+
+- **cambio_rapido.py:** Control derecho + M también cambia el micrófono predeterminado de Windows
+  (`_cambiar_predeterminado`, con IPolicyConfig en los tres usos, y lo comprueba). Si falla, se queda y avisa.
+- **sistema.py:** en Linux, si no hay pactl usa wpctl (`leer_wpctl_status`, `wpctl set-default`).
+- **atenuar.py:** `Atenuador` con hilo propio y contador (bajar/subir anidados). Windows: sesiones de audio de
+  todas las salidas activas (IAudioSessionManager2, ISimpleAudioVolume); Linux: `pactl list sink-inputs`.
+  Lista `NO_BAJAR` (lectores de pantalla y Kuruf). Protecciones: `volumenes_bajados.json` + `recuperar()` al
+  abrir, `al_cerrar()` con atexit y un temporizador de 90 segundos. El oído llama `al_abrir`/`al_cerrar`.
+- **lugares.py + lugares.ini:** tabla de lugares con acciones para windows, cinnamon y xfce (programa,
+  alternativas con |, uri:, shell:, carpeta:, teclas:, ninguno) y notas. Detector `lugar` en entender.py.
+- **dialogos.py + acciones_0210.py:** UI Automation (FindAll de botones, enlaces y botones divididos; Invoke o
+  LegacyIAccessible) y AT-SPI en Linux. Lista de palabras delicadas (`PELIGROSAS`): esos botones se preguntan
+  con `_preguntar(solo_tecla=True)` y solo se confirman con Control derecho + Enter. Órdenes con `exacta=si`
+  en ordenes.ini (no se buscan dentro de otras frases).
+- **escuchar.py:** modelo bajo demanda (`bajo_demanda`, `cargar`, `descargar`, temporizador de descarga). El
+  audio espera en una cola mientras el modelo carga, en el hilo "vosk".
+- **Modo liviano** (`[rendimiento] liviano`) y `mantener_reconocimiento`: ver `Nucleo.aplicar_rendimiento`.
+- **herramientas/medir_recursos.py:** mide arranque, memoria, procesador e hilos (ver version-0.2.10.md).
+
+## Kuruf Agent (planificación, sin construir)
+
+Idea: un programa futuro, de pago, con IA local, que ayude a Kuruf con pedidos que Kuruf no entiende solo.
+
+### Interfaz interna: conector.py
+
+El núcleo ya tiene una puerta pequeña (`nucleo.conector`), sin hilos ni librerías nuevas:
+
+- `ordenes()`: la lista de órdenes que Kuruf conoce (clave, frases y si llevan parámetro).
+- `entender(texto)`: qué orden sería ese texto, sin ejecutarla (o None).
+- `pedir(texto)`: pide una orden a Kuruf. Solo pasa si Kuruf la entiende, y entra por la misma cola que la voz:
+  sigue todas las reglas de seguridad (permisos, preguntas, botones delicados con Control derecho + Enter).
+- `decir(texto)`: decir algo con la voz de Kuruf.
+- `conectar_ayudante(funcion)`: el ayudante recibe lo que Kuruf no entendió y devuelve hasta `MAXIMO_PEDIDOS`
+  (5) órdenes de Kuruf. Sin ayudante, todo sigue igual.
+
+Así el Agent nunca ejecuta nada por fuera de Kuruf: solo puede pedir órdenes que Kuruf ya sabe hacer.
+
+### Nota de licencia (revisar con un abogado)
+
+Kuruf tiene licencia GPL 2 o posterior. Hay dos caminos:
+
+1. **Kuruf Agent incluye código de Kuruf** (lo copia, lo importa o se arma junto como un solo programa): entonces
+   Kuruf Agent también debe ser GPL, con su código disponible para quien lo reciba. Igual se puede cobrar: por la
+   descarga, por el servicio, por soporte o por los modelos de IA (los modelos pueden tener su propia licencia si
+   son archivos de datos aparte).
+2. **Kuruf Agent es un programa separado** que se comunica con Kuruf sin copiar su código (por ejemplo, por un
+   canal local con mensajes simples, como una tubería o un puerto local): entonces puede tener otra licencia.
+   Para esto, conector.py tendría que ofrecerse por ese canal, no como una librería que el Agent importa.
+
+**Esto debe revisarse con un abogado** antes de decidir, porque el límite entre "un solo programa" y "programas
+separados" en la GPL depende de cómo se comuniquen en la práctica.
+
 ## Próximos pasos (versión 0.3)
 - Complemento pequeño de NVDA, para ejecutar los comandos propios de NVDA (leer todo, leer la línea, leer la selección) por voz.
 - Primera conexión real con una IA, con los niveles de permiso.

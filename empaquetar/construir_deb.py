@@ -44,7 +44,9 @@ ARCHIVOS = ["iniciar.pyw", "ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.m
             "LICENCIAS.md", "PRIVACIDAD.md", "PERMISOS.txt",
             "chistes.ini", "recetas.ini", "manifiesto.txt",
             # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
-            "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
+            "textos_es.ini", "textos_en.ini", "ordenes_en.ini",
+            # Nuevo en 0.2.10: lugares del sistema.
+            "lugares.ini"]
 CARPETAS = ["asistente", "sonidos", "licencias", "modelos", "iconos", "diccionarios"]  # 0.2.8: diccionarios
 NO_INCLUIR = ("__pycache__", ".pyc", "clave-privada", "claves-privadas", ".dll", ".exe")
 
@@ -52,7 +54,7 @@ DEPENDENCIAS = [
     "python3 (>= 3.11)", "python3-wxgtk4.0", "python3-numpy", "python3-cffi",
     "python3-requests", "python3-tqdm", "python3-xlib", "libportaudio2",
     "speech-dispatcher", "pkexec | policykit-1", "xdg-user-dirs", "xdg-utils",
-    "pulseaudio-utils | alsa-utils",
+    "pulseaudio-utils | wireplumber | alsa-utils",  # 0.2.10: wpctl (wireplumber) si no hay pactl
     # Nuevo en 0.2.3: fechas dichas de forma general (licencia BSD).
     "python3-dateparser",
 ]

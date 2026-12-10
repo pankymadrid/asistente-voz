@@ -4,7 +4,7 @@ Kuruf es un asistente de voz en español (y desde la 0.2.4 también en inglés),
 Funciona con NVDA en Windows y con Orca en Linux, solo con teclado y voz, y **sin enviar tu voz a internet**:
 la voz se convierte en texto dentro de tu computador, con Vosk.
 
-Versión actual: **0.2.9** (en pruebas).
+Versión actual: **0.2.10** (en pruebas).
 
 ## El nombre: Kuruf (provisorio)
 
@@ -31,7 +31,8 @@ mapudungun, la lengua mapuche. Es un nombre provisorio."
   - Escape: cancela lo que esté esperando o pregunta si quieres cerrar.
   - Shift + Q: cierra Kuruf.
   - T: abre el tutorial con los comandos básicos.
-  - M: cambia al siguiente micrófono; Shift + M, al anterior (desde 0.2.9).
+  - M: cambia al siguiente micrófono; Shift + M, al anterior (desde 0.2.9). Desde 0.2.10 también cambia el
+    micrófono de Windows. Los programas con un micrófono fijo en su configuración (NVDA, Zoom, OBS) siguen con el suyo.
   - F9: cambia a la siguiente salida de sonido; Shift + F9, a la anterior (desde 0.2.9). La voz de NVDA
     puede seguir saliendo por la salida elegida en la configuración de NVDA.
 - Si el programa del frente se abrió **como administrador** (por ejemplo una PowerShell elevada), Windows no
@@ -46,6 +47,11 @@ mapudungun, la lengua mapuche. Es un nombre provisorio."
 ## Qué puede hacer
 
 - Abrir programas y carpetas permitidas, dictar texto, volumen, batería, leer el título, la selección y lo copiado.
+- Abrir lugares del sistema (desde 0.2.10): "abre el panel de control", "ir a descargas", "muéstrame la papelera",
+  la configuración de sonido, red, Bluetooth, pantalla y más. Di "qué lugares puedo abrir". La lista está en `lugares.ini`.
+- Responder diálogos (desde 0.2.10): "acepta", "sí", "no", "cancela", "haz clic en guardar", "qué botones hay".
+  Los botones de pagar, comprar, borrar o enviar se preguntan antes y solo se aprietan con Control derecho + Enter.
+- Mientras Kuruf escucha, la música y los videos bajan al 20 % y vuelven al terminar (NVDA nunca baja).
 - Fechas dichas de forma natural ("qué día cae el 20 de diciembre", "cuántos días faltan para Navidad")
   y feriados de Chile.
 - Agenda propia con avisos ("recuérdame el martes a las 10 ir al médico"), que se puede exportar a un archivo .ics.
@@ -64,18 +70,18 @@ calendarios (Google Calendar, Outlook, iCloud y CalDAV), bolsa, sismos, transpor
 
 ## Instalar
 
-- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.9-instalador.exe` y ábrelo con doble clic.
+- **Windows (10 y 11, de 64 bits):** descarga el instalador `Kuruf-0.2.10-instalador.exe` y ábrelo con doble clic.
   Es un solo archivo que lo trae todo (programa, Python, reconocimiento de voz, sonidos y NVDA); no hace falta
   instalar nada antes. El instalador habla, y lo primero es elegir el idioma. Como el programa todavía no está firmado, Windows puede mostrar "Windows protegió su PC": elige
   "Más información" y luego "Ejecutar de todas formas".
   Si ya tenías el "Asistente de voz" (0.2.4 o anterior), el instalador lo actualiza: no quedan dos programas,
   y la primera vez Kuruf copia tu configuración desde `%APPDATA%\AsistenteVoz` a `%APPDATA%\Kuruf` (la carpeta
   vieja no se borra: puedes borrarla a mano).
-- **Windows portable (pendrive):** descomprime `Kuruf-0.2.9-portable.zip` en el pendrive y abre
+- **Windows portable (pendrive):** descomprime `Kuruf-0.2.10-portable.zip` en el pendrive y abre
   `Kuruf.exe`. No se instala nada: tus datos quedan en la carpeta `datos` del pendrive. Para quitarlo,
   borra la carpeta.
 - **Debian 13 (Trixie):** usa la carpeta para pendrive (`instalar-asistente`) o instala el paquete
-  `kuruf_0.2.9-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
+  `kuruf_0.2.10-1_amd64.deb` (reemplaza al paquete anterior, `asistente-voz`).
   Si el doble clic no funciona desde el pendrive, aprieta Control + Alt + T y escribe
   `bash /media/*/*/instalar-asistente.sh` (ver el LEEME.txt de la carpeta).
 
@@ -104,7 +110,7 @@ Para probar sin micrófono: `iniciar-modo-texto.bat`. Pruebas automáticas:
 - PRIVACIDAD.md: qué datos usa y dónde quedan (casi todo queda en tu equipo).
 - PERMISOS.txt: qué puede hacer en tu computador.
 - LICENCIAS.md y CREDITOS.md: licencias y agradecimientos.
-- version-0.2.9.md y version-0.2.8.md: lo nuevo de las últimas versiones. sonidos.md: qué significa cada sonido.
+- version-0.2.10.md y version-0.2.9.md: lo nuevo de las últimas versiones. sonidos.md: qué significa cada sonido.
 
 ## Licencia
 

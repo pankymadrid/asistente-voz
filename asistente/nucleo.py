@@ -42,6 +42,7 @@ class Nucleo:
         self.acciones = Acciones(self, simular=simular)
         self.detector = None
         self.pendiente = None          # (qué hacer si confirma, hora de la pregunta)
+        self._solo_tecla = False       # 0.2.10: la pregunta solo se confirma con la tecla + Enter
         self.al_salir = lambda: None
         self.al_abrir_configuracion = lambda: None
         self.al_abrir_consola = lambda: self.decir(t("nucleo.consola_solo_normal"))
@@ -82,15 +83,60 @@ class Nucleo:
 
         self.historial = Historial()  # últimas 10 acciones ("qué fue lo último que hiciste")
         self._autocorrector = None
+        # Nuevo en 0.2.10: bajar el volumen de los demás programas mientras escucha, y ahorro.
+        from . import atenuar
+        from .conector import Conector
+
+        self.conector = Conector(self)  # interfaz para un módulo futuro (Kuruf Agent); no pesa
+        self.atenuador = atenuar.global_(config)
+        if hasattr(oido, "al_abrir"):
+            oido.al_abrir = self.atenuador.bajar
+            oido.al_cerrar = self.atenuador.subir
+        self.aplicar_rendimiento()
 
     # ------------------------------------------------------------ arranque
+
+    def liviano(self):
+        """0.2.10: modo liviano para equipos de pocos recursos."""
+        return bool(self.config.get("rendimiento", "liviano"))
+
+    def mantener_reconocimiento(self):
+        return bool(self.config.get("rendimiento", "mantener_reconocimiento"))
+
+    def aplicar_rendimiento(self):
+        """0.2.10: reconocimiento bajo demanda (o siempre cargado) según la configuración.
+        Se llama al iniciar y cada vez que se guarda la configuración."""
+        oido = self.oido
+        if not hasattr(oido, "bajo_demanda"):
+            return
+        oido.bajo_demanda = not self.mantener_reconocimiento()
+        oido.minutos_descarga = 1 if self.liviano() else 5
+        if self._hilo is None:
+            return  # todavía no arranca: iniciar() decide si cargar el modelo
+        if not oido.bajo_demanda and not oido.cargado:
+            threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
+        elif oido.bajo_demanda and oido.cargado and not oido.escuchando:
+            oido._programar_descarga()
 
     def iniciar(self, cargar_modelo=True):
         self._hilo = threading.Thread(target=self._bucle, daemon=True, name="nucleo")
         self._hilo.start()
         if cargar_modelo:
-            threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
+            if getattr(self.oido, "bajo_demanda", False):
+                self._listo_sin_modelo()
+            else:
+                threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
         threading.Thread(target=self._vigilar_agenda, daemon=True, name="agenda").start()
+        # 0.2.10: si Kuruf se cerró mientras escuchaba, devuelve el volumen de los programas.
+        threading.Thread(target=self.atenuador.recuperar, daemon=True, name="recuperar-volumen").start()
+
+    def _listo_sin_modelo(self):
+        """0.2.10: el modelo se carga al hablar; al iniciar solo se revisa que esté instalado."""
+        if self.oido.listo:
+            self.enviar("listo")
+        else:
+            log.error("No está el modelo de voz en %s", self.oido.ruta_modelo)
+            self.enviar("error_modelo", str(self.oido.ruta_modelo))
 
     def _cargar_modelo(self):
         try:
@@ -113,7 +159,10 @@ class Nucleo:
         if getattr(self.oido, "ruta_modelo", ruta) != ruta:
             self.oido.ruta_modelo = ruta
             self.oido.modelo = None
-            threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
+            if getattr(self.oido, "bajo_demanda", False):
+                self._listo_sin_modelo()  # 0.2.10: el modelo del otro idioma se carga al hablar
+            else:
+                threading.Thread(target=self._cargar_modelo, daemon=True, name="modelo").start()
         try:
             self.voz.aplicar_config()  # una voz del idioma nuevo
         except Exception:
@@ -356,7 +405,19 @@ class Nucleo:
             return
         texto = self.oido.terminar()
         self.sonidos.tocar("terminar")
+        if not texto and self._fallo_el_modelo():
+            return
         self.procesar_texto(texto)
+
+    def _fallo_el_modelo(self):
+        """0.2.10: si el modelo de voz no se pudo cargar al hablar, lo dice (una vez por intento)."""
+        error = getattr(self.oido, "error_carga", None)
+        if not error:
+            return False
+        self.oido.error_carga = None  # el próximo intento vuelve a probar
+        self.sonidos.tocar("error")
+        self.decir(t("nucleo.error_modelo"))
+        return True
 
     # ------------------------------------------------------------ dictado (0.2.6)
 
@@ -385,6 +446,8 @@ class Nucleo:
         ventana, self._dictado = self._dictado, None
         texto = self.oido.terminar()
         self.sonidos.tocar("terminar")
+        if not texto and self._fallo_el_modelo():
+            return
         self.dictar(texto, ventana)
 
     def dictar(self, texto, ventana=None):
@@ -427,7 +490,10 @@ class Nucleo:
         la pregunta que esté esperando; lo demás es una orden."""
         linea = (linea or "").replace("﻿", "").strip()
         respuesta = linea.lower().strip(".!¡ ")
-        if self.pendiente is not None and respuesta in PALABRAS_CONFIRMAR:
+        if self.pendiente is not None and respuesta in PALABRAS_CONFIRMAR and self._solo_tecla:
+            # 0.2.10: un botón delicado (pagar, borrar, enviar...) solo se confirma con la tecla.
+            self.decir(t("dialogo.solo_tecla", tecla=self.nombre_tecla()))
+        elif self.pendiente is not None and respuesta in PALABRAS_CONFIRMAR:
             self.confirmar()
         elif self.pendiente is not None and respuesta in PALABRAS_CANCELAR:
             self.cancelar()
@@ -435,6 +501,7 @@ class Nucleo:
             self.procesar_texto(linea, escrito=True)
 
     def procesar_texto(self, texto, escrito=False):
+        habia_pregunta = self.pendiente  # 0.2.10: ver _es_respuesta_a_kuruf
         self._quitar_pendiente()
         texto = (texto or "").replace("﻿", "").strip()
         log.info("ESCRIBIÓ: %r" if escrito else "ESCUCHÓ: %r", texto)
@@ -452,6 +519,8 @@ class Nucleo:
         else:
             intencion = self.entendedor.entender(texto)
         if intencion is None:
+            if self.conector.ayudar(texto):  # 0.2.10: un módulo conectado (Kuruf Agent) se hace cargo
+                return
             sugerencia = self.entendedor.sugerir(texto)
             if sugerencia:
                 self._sugerir(texto, sugerencia)
@@ -464,7 +533,26 @@ class Nucleo:
                     self.decir(t("nucleo.no_conozco", texto=texto))
                 self.historial.anotar(t("ultimo.no_entendi", texto=texto))
             return
+        if habia_pregunta is not None and intencion.orden.accion.startswith("dialogo_"):
+            # 0.2.10: Kuruf estaba preguntando algo y la persona dijo "sí", "no" o "acepta":
+            # es la respuesta a Kuruf, no un botón de la ventana. La pregunta sigue esperando.
+            self.pendiente = habia_pregunta
+            if self.detector is not None:
+                self.detector.esperando_confirmacion = True
+            self.decir(t("dialogo.responde_a_kuruf", tecla=self.nombre_tecla()))
+            return
         self.ejecutar(intencion)
+
+    def ejecutar_resultado(self, r):
+        """0.2.10: dice el resultado de algo hecho fuera de ejecutar() (después de confirmar)."""
+        if r.error:
+            self.sonidos.tocar("error")
+            self.decir(r.error)
+            return
+        if r.respuesta:
+            self.decir(r.respuesta)
+        if r.confirmacion:
+            self._avisar_hecho(r.confirmacion, r.importante)
 
     def palabra_dudosa(self, texto):
         """0.2.8: la palabra que parece mal escrita, para avisarla (o None)."""
@@ -664,7 +752,7 @@ class Nucleo:
             self.terminado.wait(REVISAR_AGENDA_CADA)
 
     def revisar_agenda(self, al_iniciar=False, ahora=None):
-        self.agenda.cargar()  # por si se cambió desde la configuración o un archivo .ics
+        self.agenda.cargar_si_cambio()  # por si se cambió desde la configuración o un archivo .ics
         anticipo = int(self.config.get("agenda", "aviso_minutos"))
         ahora = ahora or datetime.datetime.now()
         for e in self.agenda.pendientes_de_aviso(ahora + datetime.timedelta(minutes=anticipo)):
@@ -747,8 +835,9 @@ class Nucleo:
         except Exception:
             log.exception("No se pudo deshacer el cambio")
 
-    def _preguntar(self, frase, al_confirmar, instrucciones=True):
+    def _preguntar(self, frase, al_confirmar, instrucciones=True, solo_tecla=False):
         self.pendiente = (al_confirmar, time.time())
+        self._solo_tecla = solo_tecla  # 0.2.10: solo se confirma con la tecla + Enter
         if self.detector is not None:
             self.detector.esperando_confirmacion = True
         self._preguntas_hechas += 1
@@ -760,6 +849,7 @@ class Nucleo:
 
     def _quitar_pendiente(self):
         self.pendiente = None
+        self._solo_tecla = False
         if self.detector is not None:
             self.detector.esperando_confirmacion = False
 

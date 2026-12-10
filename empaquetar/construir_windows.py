@@ -49,7 +49,9 @@ DATOS = ["ordenes.ini", "proyecto.ini", "COPYING", "CREDITOS.md", "LICENCIAS.md"
          # Nuevos en 0.2.3: se pueden editar con el Bloc de notas.
          "chistes.ini", "recetas.ini", "manifiesto.txt",
          # Nuevos en 0.2.4: textos en español e inglés, y órdenes en inglés.
-         "textos_es.ini", "textos_en.ini", "ordenes_en.ini"]
+         "textos_es.ini", "textos_en.ini", "ordenes_en.ini",
+         # Nuevo en 0.2.10: lugares del sistema.
+         "lugares.ini"]
 CARPETAS = ["sonidos", "licencias", "lib", "modelos", "iconos", "diccionarios"]  # 0.2.8: diccionarios
 PROHIBIDOS = ("-asio", "clave-privada", "claves-privadas")
 

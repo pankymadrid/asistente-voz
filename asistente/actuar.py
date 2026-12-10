@@ -23,6 +23,7 @@ from . import agenda as agenda_mod
 from . import atajos, calculadora, diccionario, entretencion, fechas, lectura, textos
 from . import entender as entender_mod
 from .acciones_028 import Acciones028
+from .acciones_0210 import Acciones0210
 from .acciones_nuevas import AccionesNuevas
 from .entender import normalizar
 from .textos import t
@@ -198,7 +199,7 @@ def escribir_texto(texto):
     ctypes.windll.user32.SendInput(len(entradas), arreglo, ctypes.sizeof(INPUT))
 
 
-class Acciones(Acciones028, AccionesNuevas):
+class Acciones(Acciones0210, Acciones028, AccionesNuevas):
     def __init__(self, nucleo, simular=False):
         self.nucleo = nucleo
         self.simular = simular
@@ -411,6 +412,9 @@ class Acciones(Acciones028, AccionesNuevas):
 
     def accion_abrir(self, intencion, confirmado):
         nombre = intencion.parametro
+        lugar = self.lugar_pedido(nombre)  # 0.2.10: panel de control, papelera, configuración de sonido...
+        if lugar is not None:  # (los nombres propios y las carpetas de ordenes.ini mandan)
+            return self.abrir_lugar(lugar, intencion, confirmado)
         encontrado = self.buscar(nombre)
         if encontrado is None or encontrado[3] < UMBRAL_SUGERIR:
             return Resultado(error=t("actuar.no_encontre", nombre=nombre))
@@ -667,6 +671,7 @@ class Acciones(Acciones028, AccionesNuevas):
                                                if o.nivel < 4 and o.ayuda) + ".",
             self._recomendaciones_028(tecla),  # 0.2.8
             self.recomendaciones_029(tecla),  # 0.2.9
+            self.recomendaciones_0210(tecla),  # 0.2.10
             t("actuar.recomendaciones_3", consola=consola),
         ]
         texto = paginas[self._recomendacion % len(paginas)]
@@ -692,6 +697,11 @@ class Acciones(Acciones028, AccionesNuevas):
         salida = atajos.combinacion(self.config, "salida", tecla) or tecla
         return t("ayuda.novedades_029", microfono=microfono, salida=salida,
                  administrador=t("ayuda.administrador"))
+
+    def recomendaciones_0210(self, tecla):
+        """0.2.10: micrófono general, bajar el volumen, lugares, diálogos y modo liviano."""
+        microfono = atajos.combinacion(self.config, "microfono", tecla) or tecla
+        return t("ayuda.novedades_0210", microfono=microfono, fijo=t("ayuda.microfono_fijo"), tecla=tecla)
 
     def accion_recomendaciones(self, intencion, confirmado):
         self._recomendacion = 0

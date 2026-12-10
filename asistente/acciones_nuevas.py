@@ -616,6 +616,8 @@ class AccionesNuevas:
 
         s = SERVICIOS[clave]
         nombre = t(f"servicio.nombre_{clave}", s.nombre)
+        if self.config.get("rendimiento", "liviano"):  # 0.2.10: el modo liviano apaga las conexiones
+            return self._resultado(respuesta=t("servicio.liviano", nombre=nombre))
         if not self.config.get("conexiones", f"{clave}_activa"):
             return self._resultado(respuesta=t("servicio.apagada", nombre=nombre))
         if not s.funciona:

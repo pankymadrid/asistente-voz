@@ -135,7 +135,7 @@ def nvda_dice_palabras(archivo=None):
 
 def debe_decir_palabras(config, hay_lector=None, nvda_palabras=None):
     modo = config.get("consola", "eco_palabras")
-    if modo == "nunca":
+    if modo == "nunca" or config.get("rendimiento", "liviano"):  # 0.2.10: el modo liviano lo apaga
         return False
     if modo == "siempre":
         return True

@@ -131,30 +131,38 @@ class PruebaConsolaVentanaReal(unittest.TestCase):
             self.c.Destroy()
         esperar_wx(0.05)
 
+    def _foco_en_la_consola(self):
+        """0.2.10: se revisa ANTES DE CADA TECLA que la consola de prueba siga al frente y con
+        el foco en su casilla (en la 0.2.9 una prueba pudo escribir en otra ventana)."""
+        return foco.esta_al_frente(self.c.GetHandle()) and wx.Window.FindFocus() is self.c.orden
+
+    def _tecla(self, codigo, modificador=wx.MOD_NONE):
+        esperar_wx(0.03)
+        if not self._foco_en_la_consola():
+            self.skipTest("la consola de prueba perdió el foco: no aprieto ninguna tecla más")
+        wx.UIActionSimulator().Char(codigo, modificador)
+
     def _escribir(self, texto):
-        """Escribe con teclas de verdad, solo si la consola sigue al frente con el foco
-        en la casilla; si las teclas no llegaron a la casilla, no aprieta Enter (así
-        nunca se escribe ni se aprieta Enter en otra ventana)."""
+        """Escribe con teclas de verdad, letra por letra, solo mientras la consola de prueba
+        sigue al frente con el foco en la casilla; si las teclas no llegaron a la casilla, no
+        aprieta Enter (así nunca se escribe ni se aprieta Enter en otra ventana)."""
         self.c.orden.SetFocus()
         esperar_wx(0.1)
-        if not foco.esta_al_frente(self.c.GetHandle()) or wx.Window.FindFocus() is not self.c.orden:
-            self.skipTest("la consola perdió el foco antes de escribir")
-        wx.UIActionSimulator().Text(texto.encode("ascii"))
+        for letra in texto:
+            self._tecla(ord(letra))
         esperar_wx(0.3)
         if self.c.orden.GetValue() != texto:
             self.skipTest(f"las teclas no llegaron a la consola ({self.c.orden.GetValue()!r})")
 
     def test_escribir_y_apretar_enter(self):
-        sim = wx.UIActionSimulator()
         self._escribir("dime la hora")
-        sim.Char(wx.WXK_RETURN)
+        self._tecla(wx.WXK_RETURN)
         esperar_wx(0.4)
         self.assertIn(("escrito", "dime la hora"), self.n.enviados)
 
     def test_escribir_y_apretar_control_enter(self):
-        sim = wx.UIActionSimulator()
         self._escribir("que dia es")
-        sim.Char(wx.WXK_RETURN, wx.MOD_CONTROL)
+        self._tecla(wx.WXK_RETURN, wx.MOD_CONTROL)
         esperar_wx(0.4)
         self.assertIn(("escrito", "que dia es"), self.n.enviados)
 

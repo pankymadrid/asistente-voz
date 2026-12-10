@@ -154,6 +154,8 @@ def prueba_hablada(nombre, segundos=3.0, espera=1.5, tono=False, cancelado=None)
     if not medidor.abrir():
         return "nada"
     t = None
+    atenuador = _atenuador()
+    atenuador.bajar()  # 0.2.10: los demás programas bajan mientras se prueba
     try:
         time.sleep(espera)
         medidor.reiniciar_maximo()
@@ -170,6 +172,13 @@ def prueba_hablada(nombre, segundos=3.0, espera=1.5, tono=False, cancelado=None)
         if t is not None:
             t.cerrar()
         medidor.cerrar()
+        atenuador.subir()
+
+
+def _atenuador():
+    from . import atenuar
+
+    return atenuar.global_()
 
 
 def escucharse(nombre, segundos=5.0, cancelado=None):
@@ -213,6 +222,8 @@ def escucharse(nombre, segundos=5.0, cancelado=None):
             pendiente.append(datos[n:])
 
     entrada = salida_stream = None
+    atenuador = _atenuador()
+    atenuador.bajar()  # 0.2.10: los demás programas bajan mientras te escuchas
     try:
         entrada = sd.InputStream(device=dispositivo, channels=1, samplerate=frecuencia,
                                  dtype="float32", blocksize=frecuencia // 50, callback=entrar)
@@ -235,6 +246,7 @@ def escucharse(nombre, segundos=5.0, cancelado=None):
                     s.close()
                 except Exception:
                     pass
+        atenuador.subir()
 
 
 def en_hilo(funcion, *args, al_terminar=None, **kwargs):

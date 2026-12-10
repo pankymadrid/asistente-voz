@@ -111,6 +111,8 @@ IDENTIFICABLES = {
 }
 # Avisos nuevos de 0.2.8 que no existen en los chasquidos ni en los pitidos.
 AVISOS_NUEVOS = [a for a in IDENTIFICABLES if a not in AVISOS]
+# 0.2.10: sonidos que solo acompañan (la voz ya dice el resultado); el modo liviano los apaga.
+SONIDOS_DE_TRABAJO = {"abrir_ventana", "cerrar_ventana", "busqueda_si", "busqueda_no"}
 
 
 def _tono(f_inicio, f_fin, ms, volumen=0.3, armonicos=((1, 1.0),), caida=None, temblor=0.0):
@@ -367,6 +369,8 @@ class Sonidos:
         banco = banco or self.config.get("sonidos", "banco")
         if banco == "ninguno":
             return None
+        if aviso in SONIDOS_DE_TRABAJO and self._liviano():
+            return None  # 0.2.10: el modo liviano apaga los sonidos que solo acompañan
         if aviso in AVISOS_NUEVOS:  # 0.2.8: estos solo existen como identificables
             if banco != "identificables" and not self.config.get("sonidos", "identificables"):
                 return None
@@ -377,6 +381,12 @@ class Sonidos:
             cantidad = self.cantidad_chasquidos(aviso)
             return self.archivo_chasquidos(cantidad) if cantidad else None
         return self.carpeta / banco / f"{aviso}.wav"
+
+    def _liviano(self):
+        try:
+            return bool(self.config.get("rendimiento", "liviano"))
+        except (KeyError, AttributeError):
+            return False
 
     def archivo_chasquidos(self, cantidad):
         return self.carpeta_chasquidos / f"chasquido-{cantidad}.wav"

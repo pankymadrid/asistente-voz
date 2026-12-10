@@ -45,7 +45,7 @@ def dice(n, frase):
 
 class PruebaVersion(unittest.TestCase):
     def test_version(self):
-        self.assertTrue(VERSION >= "0.2.3")  # desde 0.2.4 la versión sube; ver test_version_024.py
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 3))  # 0.2.10: se compara como números
 
 
 class PruebaNumeros(unittest.TestCase):

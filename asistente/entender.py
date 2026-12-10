@@ -57,6 +57,7 @@ class Orden:
     ayuda: str = ""
     detector: bool = False  # además de sus frases, la reconoce un detector (ver DETECTORES)
     normalizadas: list = field(default_factory=list)
+    exacta: bool = False    # 0.2.10: solo si se dice la frase completa ("no", "cancela", "acepta")
 
 
 @dataclass
@@ -127,6 +128,7 @@ class Entendedor:
                 ayuda=s.get("ayuda", frases[0] if frases else seccion).strip(),
                 detector=_si(s.get("detector", "no")),
                 normalizadas=[normalizar(f) for f in frases],
+                exacta=_si(s.get("exacta", "no")),
             ))
         self.ordenes = ordenes
         self.nombres = _leer_alias(cp["nombres"]) if cp.has_section("nombres") else {}
@@ -183,7 +185,7 @@ class Entendedor:
         # 3. Contiene todas las palabras de alguna frase.
         mejor = None
         for o in self.ordenes:
-            if o.parametro:
+            if o.parametro or o.exacta:
                 continue
             for v in o.normalizadas:
                 vp = v.split()
@@ -261,7 +263,7 @@ class Entendedor:
             return None
         candidatos = []
         for o in self.ordenes:
-            if o.parametro:
+            if o.parametro or o.exacta:  # 0.2.10: "¿quisiste decir no?" no se sugiere
                 continue
             candidatos += list(zip(o.normalizadas, o.frases))
         from .textos import t
@@ -299,8 +301,15 @@ def _es_consulta_agenda(texto):
                          "que eventos tengo", "que recordatorios tengo"))
 
 
+def _es_lugar(texto):
+    from . import lugares
+
+    return lugares.es_pedido(texto)
+
+
 # acción de la orden -> función que dice si el texto es para esa orden.
-DETECTORES = {"fecha": _es_fecha, "calcular": _es_cuenta, "agenda_consulta": _es_consulta_agenda}
+DETECTORES = {"fecha": _es_fecha, "calcular": _es_cuenta, "agenda_consulta": _es_consulta_agenda,
+              "lugar": _es_lugar}  # 0.2.10: "ir a descargas", "muéstrame la papelera"
 
 
 def _error_de_sonido(escrita, forma):

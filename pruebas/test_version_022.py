@@ -148,7 +148,7 @@ class PruebaEmpaquetado022(unittest.TestCase):
         sys.path.insert(0, str(PROYECTO / "empaquetar"))
 
     def test_version(self):
-        self.assertTrue(VERSION >= "0.2.2")  # desde 0.2.3 la versión sube; ver test_version_023.py
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 2))  # 0.2.10: se compara como números
 
     def test_instalador_habla(self):
         iss = (PROYECTO / "empaquetar" / "instalador.iss").read_text(encoding="utf-8-sig")

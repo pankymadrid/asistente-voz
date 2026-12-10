@@ -5,8 +5,11 @@
 
 - Control derecho + M: el siguiente micrófono de la lista numerada (la misma de
   "qué micrófonos hay"); Control derecho + Shift + M: el anterior. Al llegar al
-  último, vuelve al primero. Cambia el micrófono que usa Kuruf (el de Windows
-  no se toca, para no cambiar los otros programas) y lo deja guardado.
+  último, vuelve al primero. Cambia el micrófono que usa Kuruf y lo deja
+  guardado. Desde 0.2.10 cambia también el micrófono predeterminado de Windows
+  (consola, multimedia y comunicaciones), para que lo usen todos los programas;
+  los que tienen un micrófono fijo en su configuración (NVDA, Zoom, OBS) siguen
+  con el suyo. En Linux, con pactl o wpctl.
 - Control derecho + F9: la siguiente salida de sonido (parlantes, audífonos,
   televisor, Bluetooth); Control derecho + Shift + F9: la anterior. Cambia la
   salida predeterminada de Windows (Windows 10 no trae un atajo para esto).
@@ -116,15 +119,35 @@ class CambioRapido:
             self.config.guardar()
         except OSError:
             log.exception("No se pudo guardar el micrófono elegido")
-        log.info("Cambio rápido de micrófono: %s (%r)", numero, nombre or tecnico)
+        # 0.2.10: también el micrófono predeterminado de Windows (consola, multimedia y
+        # comunicaciones), para que lo usen todos los programas, igual que con la salida.
+        general = self._cambiar_predeterminado(lista[i][0], sistema.ENTRADA)
+        log.info("Cambio rápido de micrófono: %s (%r); predeterminado del sistema: %s",
+                 numero, nombre or tecnico, "bien" if general else "falló")
         self.nucleo.sonidos.tocar("cambio_dispositivo")
         self._decir(t("rapido.microfono", n=numero, nombre=simple))
         if nombre is None:
             self._avisar_microfono(numero, "no_funciona")
         else:
+            if not general:
+                self._decir(t("rapido.microfono_general_no", n=numero,
+                              atajo=self._combinacion("microfono")))
             threading.Thread(target=self._probar_microfono, args=(numero, nombre),
                              daemon=True, name="probar-microfono").start()
         return numero
+
+    @staticmethod
+    def _cambiar_predeterminado(ident, flujo):
+        """Deja el dispositivo como predeterminado del sistema y revisa que quedó. True si quedó."""
+        from . import sistema
+
+        try:
+            sistema.cambiar_predeterminado(ident)
+            nuevo = sistema.predeterminado(flujo)
+            return bool(nuevo and nuevo[0] == ident)
+        except Exception:
+            log.exception("No se pudo cambiar el dispositivo predeterminado a %r", ident)
+            return False
 
     def _indice_microfono_actual(self, simples, lista):
         from . import sistema
@@ -193,14 +216,7 @@ class CambioRapido:
         i = siguiente_indice(actual, len(simples), paso)
         numero, simple, _ = simples[i]
         ident = lista[i][0]
-        funciona = True
-        try:
-            sistema.cambiar_predeterminado(ident)
-            nuevo = sistema.predeterminado(sistema.SALIDA)
-            funciona = bool(nuevo and nuevo[0] == ident)
-        except Exception:
-            log.exception("No se pudo cambiar la salida de sonido a %r", simple)
-            funciona = False
+        funciona = self._cambiar_predeterminado(ident, sistema.SALIDA)
         log.info("Cambio rápido de salida: %s (%s)", numero, "bien" if funciona else "falló")
         self.nucleo.sonidos.tocar("cambio_dispositivo")
         self._decir(t("rapido.salida", n=numero, nombre=simple))
