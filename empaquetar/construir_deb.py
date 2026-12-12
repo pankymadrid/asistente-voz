@@ -316,7 +316,8 @@ INSTALAR_SH = r"""#!/bin/sh
 
 cd "$(dirname "$0")" || exit 1
 CARPETA=$(pwd)
-DEB=$(ls kuruf_*_amd64.deb 2>/dev/null | sort | tail -n 1)
+# 0.2.10: sort -V ordena por versión (0.2.10 va después de 0.2.9); sort solo ordenaba como texto.
+DEB=$(ls kuruf_*_amd64.deb 2>/dev/null | sort -V | tail -n 1)
 ULTIMO=""
 VOZ=""
 REGISTRO="${HOME:-/tmp}/kuruf-instalador.log"
