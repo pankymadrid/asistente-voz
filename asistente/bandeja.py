@@ -77,6 +77,40 @@ def crear_icono(archivo=None):
     return _dibujar_k()
 
 
+def activar_ventana_x11(ventana):
+    """0.2.11: en Linux (X11) pide al gestor de ventanas que la ponga adelante con el foco."""
+    import shutil
+    import subprocess
+
+    try:
+        xid = ventana.GetHandle()
+    except RuntimeError:
+        return False
+    if not xid or not shutil.which("wmctrl"):
+        return False
+    try:
+        subprocess.run(["wmctrl", "-i", "-a", f"0x{xid:08x}"], timeout=3,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ventana_activa_x11():
+    """0.2.11: el número de la ventana activa en X11, o None."""
+    try:
+        from Xlib import X, display
+
+        d = display.Display()
+        try:
+            activa = d.screen().root.get_full_property(d.intern_atom("_NET_ACTIVE_WINDOW"), X.AnyPropertyType)
+            return activa.value[0] if activa and activa.value else None
+        finally:
+            d.close()
+    except Exception:
+        return None
+
+
 def traer_al_frente(ventana, foco=None, intento=0):
     """Pone la ventana adelante, con el foco del teclado, aunque el asistente esté en
     segundo plano y otro programa esté al frente (0.2.9: ver foco.py). 'foco' es el
@@ -92,6 +126,7 @@ def traer_al_frente(ventana, foco=None, intento=0):
     except RuntimeError:
         return  # la ventana ya se cerró
     if sys.platform != "win32":
+        activar_ventana_x11(ventana)  # 0.2.11: al frente y con el foco, también desde atrás
         if foco:
             foco.SetFocus()
         return
@@ -445,10 +480,13 @@ class AppAsistente(wx.App):
         """Control derecho + Escape con la consola al frente: se cierra solo la consola.
         (Se llama desde el hilo del núcleo.)"""
         consola = self._consola
-        if consola is None or sys.platform != "win32":
+        if consola is None:
             return False
         try:
-            if ctypes.windll.user32.GetForegroundWindow() != consola.GetHandle():
+            if sys.platform != "win32":  # 0.2.11
+                if ventana_activa_x11() != consola.GetHandle():
+                    return False
+            elif ctypes.windll.user32.GetForegroundWindow() != consola.GetHandle():
                 return False
         except Exception:
             return False

@@ -28,9 +28,14 @@ def _atajo(config, atajo, tecla):
 
 def _paso_releer(config, tecla):
     """0.2.8: con NVDA se usan sus propias teclas; sin lector, el atajo de Kuruf."""
+    import sys
+
     from . import lectores
 
     if lectores.lector_activo():
+        if sys.platform != "win32":  # 0.2.11: las teclas de Orca, según su distribución
+            portatil = "bloq_mayus" in atajos.teclas_nvda()
+            return t("ayuda.releer_orca_portatil" if portatil else "ayuda.releer_orca_escritorio")
         return t("ayuda.releer_nvda")
     return t("ayuda.releer_sin_lector", atajo=_atajo(config, "leer_dictado", tecla))
 

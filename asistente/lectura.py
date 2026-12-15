@@ -240,6 +240,57 @@ def _leer_seleccion_linux(primaria):
     return r
 
 
+_aplicaciones = {}
+
+
+def _leer_aplicaciones(carpetas=None):
+    """0.2.11: {clave en minúsculas: nombre del menú} de los .desktop: por StartupWMClass,
+    por el nombre del archivo y por el programa de Exec."""
+    import locale
+
+    if carpetas is None:
+        carpetas = [Path.home() / ".local/share/applications", Path("/usr/local/share/applications"),
+                    Path("/usr/share/applications"), Path("/var/lib/snapd/desktop/applications")]
+    idioma = (os.environ.get("LANG") or locale.getlocale()[0] or "es").split(".")[0]
+    tabla = {}
+    for carpeta in carpetas:
+        for archivo in sorted(Path(carpeta).glob("*.desktop")) if Path(carpeta).is_dir() else []:
+            datos, dentro = {}, False
+            try:
+                for linea in archivo.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if linea.startswith("["):
+                        dentro = linea.strip() == "[Desktop Entry]"
+                    elif dentro and "=" in linea:
+                        k, v = linea.split("=", 1)
+                        datos.setdefault(k.strip(), v.strip())
+            except OSError:
+                continue
+            nombre = (datos.get(f"Name[{idioma}]") or datos.get(f"Name[{idioma.split('_')[0]}]")
+                      or datos.get("Name"))
+            if not nombre or datos.get("NoDisplay", "").lower() == "true":
+                continue
+            claves = [datos.get("StartupWMClass", ""), archivo.stem]
+            exe = (datos.get("Exec") or "").split()
+            if exe:
+                claves.append(os.path.basename(exe[0].strip('"')))
+            for c in claves:
+                if c:
+                    tabla.setdefault(c.lower(), nombre)
+    return tabla
+
+
+def nombre_aplicacion_linux(programa, clase, tabla=None):
+    """El nombre del programa como sale en el menú ("Terminal de Xfce"), o None."""
+    if tabla is None:
+        if "tabla" not in _aplicaciones:
+            _aplicaciones["tabla"] = _leer_aplicaciones()
+        tabla = _aplicaciones["tabla"]
+    for clave in (clase, programa):
+        if clave and clave.lower() in tabla:
+            return tabla[clave.lower()]
+    return None
+
+
 def _ventana_x11():
     """(programa, título) de la ventana activa en X11, o (None, None)."""
     try:
@@ -260,8 +311,13 @@ def _ventana_x11():
                 programa = Path(f"/proc/{pid.value[0]}/comm").read_text().strip()
             except OSError:
                 pass
-        if not programa:
+        clase = None
+        try:
             clase = ventana.get_wm_class()
+        except Exception:
+            pass
+        programa = nombre_aplicacion_linux(programa, clase[1] if clase else None) or programa
+        if not programa:
             programa = clase[1] if clase else None
         d.close()
         if isinstance(titulo, bytes):

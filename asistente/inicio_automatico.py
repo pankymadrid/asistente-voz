@@ -88,7 +88,10 @@ def activar():
                  else f"{sys.executable} {PROYECTO / 'iniciar.pyw'}")
         ARCHIVO_LINUX.write_text(
             "[Desktop Entry]\nType=Application\nName=Kuruf\n"
-            f"Exec={exec_}\nIcon=kuruf\nNoDisplay=true\n",
+            f"Exec={exec_}\nIcon=kuruf\nNoDisplay=true\n"
+            # 0.2.11: MATE (y GNOME) lo arrancan unos segundos después, cuando Orca ya está.
+            "X-MATE-Autostart-enabled=true\nX-MATE-Autostart-Delay=5\n"
+            "X-GNOME-Autostart-enabled=true\nX-GNOME-Autostart-Delay=5\n",
             encoding="utf-8")
     quitar_viejo()
 

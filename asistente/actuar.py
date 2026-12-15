@@ -155,6 +155,31 @@ def _ruta_dentro_de(ruta, carpeta):
         return False
 
 
+PIEZAS_DE_WINDOWS = ("windll", "oledll", "winreg", "win32", "pythoncom", "comtypes", "wintypes", "_winapi",
+                     "msvcrt", "startfile", "WinDLL", "WINFUNCTYPE")
+
+
+def es_de_windows(error):
+    """0.2.11: True si el error viene de usar algo que solo existe en Windows."""
+    texto = f"{type(error).__name__} {error} {getattr(error, 'name', '') or ''}"
+    return any(p in texto for p in PIEZAS_DE_WINDOWS)
+
+
+def bateria_linux(carpeta="/sys/class/power_supply"):
+    """0.2.11: (porcentaje o None, estado) de la batería en Linux, o None si no hay batería."""
+    for bat in sorted(Path(carpeta).glob("BAT*")):
+        try:
+            estado = (bat / "status").read_text().strip()
+        except OSError:
+            estado = "Unknown"
+        try:
+            porcentaje = int((bat / "capacity").read_text().strip())
+        except (OSError, ValueError):
+            porcentaje = None
+        return porcentaje, estado
+    return None
+
+
 def esperar_teclas_sueltas(maximo=3.0):
     """Espera a que se suelten Control, Shift, Alt y Enter antes de escribir."""
     if sys.platform != "win32":
@@ -221,6 +246,12 @@ class Acciones(Acciones0210, Acciones028, AccionesNuevas):
         self.autorizado = autorizado
         try:
             return funcion(intencion, confirmado)
+        except (AttributeError, ImportError, OSError) as e:
+            # 0.2.11: en Linux, lo que todavía usa piezas de Windows avisa con la voz en vez de fallar.
+            if sys.platform != "win32" and es_de_windows(e):
+                log.warning("La orden %s todavía no está en Linux: %s", intencion.orden.clave, e)
+                return Resultado(respuesta=t("linux.no_disponible"))
+            raise
         finally:
             self.autorizado = False
 
@@ -302,6 +333,16 @@ class Acciones(Acciones0210, Acciones028, AccionesNuevas):
         return Resultado(respuesta=texto)
 
     def accion_bateria(self, intencion, confirmado):
+        if sys.platform != "win32":  # 0.2.11
+            datos = bateria_linux()
+            if datos is None:
+                return Resultado(respuesta="Este equipo no tiene batería.")
+            porcentaje, estado = datos
+            partes = [f"Batería al {porcentaje} por ciento" if porcentaje is not None
+                      else "No sé el porcentaje de la batería"]
+            partes.append({"Charging": "cargando", "Full": "cargada y conectada a la corriente",
+                           "Not charging": "conectada a la corriente"}.get(estado, "usando la batería"))
+            return Resultado(respuesta=", ".join(partes) + ".")
         from ctypes import wintypes
 
         class ESTADO(ctypes.Structure):
@@ -343,6 +384,12 @@ class Acciones(Acciones0210, Acciones028, AccionesNuevas):
 
     def _volumen(self, tecla_vk, nombre):
         def hacer():
+            if sys.platform != "win32":  # 0.2.11: pactl (PipeWire o PulseAudio), 10 % por vez
+                import subprocess
+
+                cambio = f"{'+' if nombre == 'subir' else '-'}{2 * PASOS_VOLUMEN}%"
+                subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", cambio], timeout=5)
+                return
             for _ in range(PASOS_VOLUMEN):
                 ctypes.windll.user32.keybd_event(tecla_vk, 0, 0, 0)
                 ctypes.windll.user32.keybd_event(tecla_vk, 0, 2, 0)

@@ -41,6 +41,12 @@ def _correr(comando, tiempo=20, entrada=None):
     opciones = {"capture_output": True, "timeout": tiempo}
     if EN_WINDOWS:
         opciones["creationflags"] = SIN_VENTANA
+    else:
+        # 0.2.11: pactl, nmcli y bluetoothctl traducen lo que escriben ("Nombre:" en vez de
+        # "Name:", "Silencio: sí"): con LC_ALL=C contestan siempre igual y Kuruf los entiende.
+        import os
+
+        opciones["env"] = {**os.environ, "LC_ALL": "C.UTF-8", "LANGUAGE": ""}
     try:
         r = subprocess.run(comando, input=entrada, **opciones)
     except (OSError, subprocess.SubprocessError) as e:

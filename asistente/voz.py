@@ -256,14 +256,67 @@ class MotorOrca:
         pass
 
 
+def _leer_voz_conf(archivo=None):
+    """~/.config/poto/voz.conf (lo escriben Poto 6 y Poto 7): la velocidad y el tono que usa
+    la voz de la terminal, iguales a los de Orca. {clave: valor}."""
+    from pathlib import Path
+
+    archivo = Path(archivo) if archivo else Path.home() / ".config" / "poto" / "voz.conf"
+    datos = {}
+    try:
+        for linea in archivo.read_text(encoding="utf-8").splitlines():
+            if "=" in linea and not linea.lstrip().startswith("#"):
+                clave, valor = linea.split("=", 1)
+                datos[clave.strip()] = valor.strip()
+    except OSError:
+        pass
+    return datos
+
+
+def _leer_orca(archivo=None):
+    """(velocidad, tono) de la voz de Orca (0 a 100 y 0 a 10), o (None, None)."""
+    import json
+    from pathlib import Path
+
+    archivo = Path(archivo) if archivo else Path.home() / ".local" / "share" / "orca" / "user-settings.conf"
+    try:
+        voz = json.loads(archivo.read_text(encoding="utf-8"))["general"]["voices"]["default"]
+        return voz.get("rate"), voz.get("average-pitch")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None, None
+
+
+def velocidad_como_orca(voz_conf=None, orca=None):
+    """0.2.11: (velocidad, tono, módulo, voz) para spd-say, iguales a los de Orca.
+    Primero lo que dejó Poto en voz.conf; si no está, se calcula de los ajustes de Orca
+    con la misma fórmula que usa Orca para speech-dispatcher."""
+    datos = _leer_voz_conf(voz_conf)
+    try:
+        if "SPD_RATE" in datos:
+            return (int(datos["SPD_RATE"]), int(datos.get("SPD_PITCH", 0) or 0),
+                    datos.get("SPD_MODULO", "piper") or "piper", datos.get("SPD_VOZ", ""))
+    except ValueError:
+        pass
+    rate, tono = _leer_orca(orca)
+    r = int(2 * max(0, min(99, float(rate))) - 98) if rate is not None else 0
+    p = int(20 * max(0, min(9.9, float(tono))) - 90) if tono is not None else 0
+    return max(-100, min(100, r)), max(-100, min(100, p)), "piper", ""
+
+
 class MotorSpeechd:
-    """Voz del sistema en Linux: speech-dispatcher (en Debian, normalmente eSpeak NG)."""
+    """Voz del sistema en Linux: speech-dispatcher.
+
+    0.2.11: igual que la voz de Orca (módulo piper, voz es_ES MALE1 en el equipo de Panky)
+    y a la misma velocidad. Habla con la prioridad "important" de speech-dispatcher: Orca
+    no la interrumpe ni habla encima; un toque de Control derecho la calla (spd-say -C)."""
 
     nombre = "speech-dispatcher"
 
     def __init__(self, voz="", velocidad=0):
         self._voz = voz
         self._velocidad = velocidad
+        self._proceso = None
+        self._modulos = None
 
     def disponible(self):
         return shutil.which("spd-say") is not None
@@ -271,19 +324,45 @@ class MotorSpeechd:
     def ajustar(self, voz, velocidad):
         self._voz, self._velocidad = voz, velocidad
 
+    def _hay_modulo(self, modulo):
+        if self._modulos is None:
+            try:
+                r = subprocess.run(["spd-say", "-O"], capture_output=True, text=True, timeout=5)
+                self._modulos = {l.strip().lower() for l in r.stdout.splitlines()[1:] if l.strip()}
+            except (OSError, subprocess.SubprocessError):
+                self._modulos = set()
+        return modulo.lower() in self._modulos
+
+    def orden(self, texto):
+        """La línea de spd-say para decir el texto (separada para poder probarla)."""
+        from . import textos
+
+        rate, pitch, modulo, voz = velocidad_como_orca()
+        if self._velocidad:  # si la persona eligió otra velocidad en Kuruf, manda esa
+            rate = max(-100, min(100, int(self._velocidad) * 10))
+        orden = ["spd-say", "-w", "-l", textos.actual() or "es", "-r", str(rate), "-p", str(pitch),
+                 "-P", "important"]
+        if modulo and self._hay_modulo(modulo):
+            orden += ["-o", modulo]
+        if self._voz or voz:
+            orden += ["-y", self._voz or voz]
+        return orden + ["--", texto]
+
     def decir(self, texto):
-        orden = ["spd-say", "-C"]
-        subprocess.run(orden, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        orden = ["spd-say", "-l", "es", "-r", str(self._velocidad * 10)]
-        if self._voz:
-            orden += ["-y", self._voz]
-        subprocess.Popen(orden + [texto], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["spd-say", "-C"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._proceso = subprocess.Popen(self.orden(texto), stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
 
     def callar(self):
         subprocess.Popen(["spd-say", "-C"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def esperar(self, maximo=3.0):
-        time.sleep(min(maximo, 1.0))
+        if self._proceso is None:
+            return
+        try:
+            self._proceso.wait(timeout=maximo)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 # ---------------------------------------------------------------- elección

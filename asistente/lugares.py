@@ -90,7 +90,7 @@ def cargar(archivo=None):
         lugar = Lugar(seccion)
         for idioma in ("es", "en"):
             lugar.nombres[idioma] = [n.strip() for n in s.get(idioma, "").split("|") if n.strip()]
-        for sistema in ("windows", "cinnamon", "xfce", "linux"):
+        for sistema in ("windows", "cinnamon", "xfce", "mate", "linux"):
             if s.get(sistema, "").strip():
                 lugar.acciones[sistema] = s.get(sistema).strip()
         lugar.notas = {k: v.strip() for k, v in s.items() if k.startswith("nota")}
@@ -135,10 +135,12 @@ def es_pedido(texto, idioma=None):
 # ================================================================ qué hace en este sistema
 
 def escritorio():
-    """'windows', 'xfce' o 'cinnamon' (Cinnamon es el escritorio para el que se piensa Kuruf en Linux)."""
+    """'windows', 'mate', 'xfce' o 'cinnamon' (0.2.11: MATE, el escritorio del equipo de Panky)."""
     if EN_WINDOWS:
         return "windows"
     actual = (os.environ.get("XDG_CURRENT_DESKTOP", "") + ":" + os.environ.get("DESKTOP_SESSION", "")).lower()
+    if "mate" in actual.replace(":", " ").split() or actual.startswith("mate"):
+        return "mate"
     return "xfce" if "xfce" in actual else "cinnamon"
 
 

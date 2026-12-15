@@ -72,7 +72,9 @@ def no_bajar(nombre_programa, pid, propio=None):
     if pid in (0, propio):
         return True
     nombre = os.path.basename(nombre_programa or "").lower()
-    return nombre in NO_BAJAR
+    # 0.2.11: en Linux, todos los módulos de voz de speech-dispatcher (sd_piper, sd_espeak-ng...)
+    # y Piper, que es la voz de Orca en el equipo de Panky.
+    return nombre in NO_BAJAR or nombre.startswith("sd_") or nombre.startswith("piper")
 
 
 # ================================================================ Windows

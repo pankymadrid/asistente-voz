@@ -12,6 +12,7 @@ el del español.
 
 import configparser
 import logging
+import sys
 
 from . import configuracion as cfg
 
@@ -60,9 +61,21 @@ def _tabla(idioma):
     return tabla
 
 
+EN_LINUX = sys.platform != "win32"
+
+
 def t(clave, defecto=None, **datos):
-    """El texto de 'clave' en el idioma elegido (si falta, en español)."""
-    texto = _tabla(_idioma).get(clave)
+    """El texto de 'clave' en el idioma elegido (si falta, en español).
+
+    0.2.11: en Linux se usa primero 'clave.linux' si existe (Orca en vez de NVDA, Linux en
+    vez de Windows); si no, el texto de siempre."""
+    texto = None
+    if EN_LINUX:
+        texto = _tabla(_idioma).get(clave + ".linux")
+        if texto is None and _idioma != "es" and _tabla(_idioma).get(clave) is None:
+            texto = _tabla("es").get(clave + ".linux")
+    if texto is None:
+        texto = _tabla(_idioma).get(clave)
     if texto is None and defecto is None and _idioma != "es":
         texto = _tabla("es").get(clave)
     if texto is None:

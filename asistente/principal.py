@@ -85,11 +85,33 @@ def aplicar_diseno_028(config):
 def ya_esta_abierto():
     """Evita abrir dos copias del asistente a la vez."""
     if sys.platform != "win32":
-        return False
+        return _ya_esta_abierto_linux()
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = ctypes.c_void_p
     ya_esta_abierto.mutex = kernel32.CreateMutexW(None, False, NOMBRE_MUTEX)
     return ctypes.get_last_error() == 183  # ERROR_ALREADY_EXISTS
+
+
+def _ya_esta_abierto_linux():
+    """0.2.11: en Linux, un candado de archivo (se suelta solo si Kuruf se cierra o se cae).
+    Así el inicio automático y el instalador no abren dos Kuruf a la vez."""
+    import fcntl
+    import os
+    import tempfile
+    from pathlib import Path
+
+    carpeta = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+    try:
+        archivo = open(Path(carpeta) / f"kuruf-{os.getuid()}.lock", "w")
+    except OSError:
+        return False
+    try:
+        fcntl.flock(archivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        archivo.close()
+        return True
+    _ya_esta_abierto_linux.archivo = archivo  # mientras exista, el candado sigue puesto
+    return False
 
 
 class VozVisible(Voz):
@@ -185,6 +207,11 @@ def main(argv=None):
                 inicio_automatico.quitar_viejo()  # 0.2.5: sin la entrada vieja AsistenteVozAccesible
                 if config.get("general", "iniciar_al_encender"):
                     inicio_automatico.aplicar(True)  # deja la ruta al día
+                elif sys.platform != "win32" and inicio_automatico.esta_activo():
+                    # 0.2.11: el instalador de Linux dejó Kuruf en el inicio de la sesión: la
+                    # configuración lo muestra marcado, para que no se quite sin querer.
+                    config.set("general", "iniciar_al_encender", True)
+                    config.guardar()
         except OSError:
             log.exception("No se pudo revisar el inicio automático")
         from .bandeja import AppAsistente

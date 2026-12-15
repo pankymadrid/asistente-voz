@@ -51,7 +51,7 @@ def dichos(n):
 
 class PruebaVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(VERSION, "0.2.10")
+        self.assertGreaterEqual(tuple(map(int, VERSION.split("."))), (0, 2, 10))  # 0.2.11 sube la versión
         self.assertGreater(tuple(map(int, VERSION.split("."))), (0, 2, 9))
 
     def test_notas_de_la_version(self):

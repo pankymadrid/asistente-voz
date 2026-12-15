@@ -113,11 +113,14 @@ class HistorialConsola:
 
 def tecla_asistente_apretada(config):
     """True si la tecla del asistente (Control derecho por defecto) está apretada."""
-    if sys.platform != "win32":
-        return wx.GetKeyState(wx.WXK_CONTROL)
     from .teclado import VK_TECLAS
 
     vk = VK_TECLAS.get(config.get("teclado", "tecla"), 0xA3)
+    if sys.platform != "win32":
+        # 0.2.11: en Linux, lo que vio el teclado de X11 (distingue Control derecho e izquierdo).
+        from . import teclado_linux
+
+        return teclado_linux.apretada(vk)
     return bool(ctypes.windll.user32.GetKeyState(vk) & 0x8000)
 
 
@@ -126,11 +129,28 @@ def nvda_dice_palabras(archivo=None):
     from pathlib import Path
     import os
 
+    if archivo is None and sys.platform != "win32":
+        return orca_dice_palabras()
     archivo = Path(archivo) if archivo else Path(os.environ.get("APPDATA", "")) / "nvda" / "nvda.ini"
     teclado = atajos._seccion_configobj(archivo, "keyboard")
     if not teclado:
         return False  # lo de fábrica en NVDA: no dice las palabras
     return teclado.get("speakTypedWords", "False").strip().lower() in ("true", "1", "yes")
+
+
+def orca_dice_palabras(archivo=None):
+    """0.2.11: en Linux, True si Orca dice cada palabra escrita (enableEchoByWord)."""
+    import json
+    from pathlib import Path
+
+    archivo = Path(archivo) if archivo else Path.home() / ".local" / "share" / "orca" / "user-settings.conf"
+    try:
+        datos = json.loads(Path(archivo).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    valores = [datos.get("general", {}).get("enableEchoByWord")]
+    valores += [p.get("enableEchoByWord") for p in (datos.get("profiles") or {}).values() if isinstance(p, dict)]
+    return any(v is True for v in valores)
 
 
 def debe_decir_palabras(config, hay_lector=None, nvda_palabras=None):

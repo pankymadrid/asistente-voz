@@ -64,7 +64,9 @@ DEPENDENCIAS = [
 # 0.2.6: xdotool escribe el dictado; python3-pyatspi revisa si el foco es una casilla de texto;
 # plocate busca archivos; network-manager (nmcli) y bluez (bluetoothctl) para redes y Bluetooth.
 RECOMIENDA = ["orca", "xclip | xsel", "libsecret-tools", "xdotool", "python3-pyatspi", "plocate",
-              "network-manager", "bluez"]
+              "network-manager", "bluez",
+              # 0.2.11: wmctrl pone las ventanas de Kuruf al frente; pactl cambia micrófono y salida.
+              "wmctrl", "pulseaudio-utils"]
 
 DESCRIPCION = """Kuruf, asistente de voz accesible para personas ciegas
  Escucha órdenes por voz mientras se mantiene apretada una tecla (doble toque
@@ -72,9 +74,10 @@ DESCRIPCION = """Kuruf, asistente de voz accesible para personas ciegas
  o por speech-dispatcher.
  .
  Tecla para hablar: usa la extensión RECORD de X11 para ver las teclas de todo
- el escritorio. Así no hace falta agregar tu usuario al grupo "input" (que
- daría acceso a todos los teclados y ratones). Funciona en sesiones X11, como
- Cinnamon y XFCE; no en Wayland.
+ el escritorio, y XGrabKey para que los atajos no lleguen al programa del frente.
+ Así no hace falta agregar tu usuario al grupo "input" (que daría acceso a todos
+ los teclados y ratones). Funciona en sesiones X11, como MATE, Cinnamon y XFCE;
+ no en Wayland.
  .
  Kuruf es un nombre provisorio: viene del mapudungun "kürüf", viento.
  Software libre, GPL 2 o posterior. Las donaciones son voluntarias."""
@@ -87,7 +90,8 @@ Kuruf instalado.
 
 Tecla para hablar: Kuruf usa la extensión RECORD de X11 para ver las
 teclas de todo el escritorio. No se agregó tu usuario a ningún grupo. Funciona
-en sesiones X11 (Cinnamon, XFCE); no en Wayland.
+en sesiones X11 (MATE, Cinnamon, XFCE); no en Wayland.
+Tus datos (~/.config/kuruf) no se tocan al instalar, actualizar ni desinstalar.
 
 Para abrirlo: busca "Kuruf" en el menú, o escribe kuruf.
 Modo texto, para probar: kuruf-texto
@@ -158,6 +162,9 @@ License: MIT
 License: CC0-1.0
  On Debian systems, see /usr/share/common-licenses/CC0-1.0.
 """
+
+
+CAMBIOS = {"0.2.11": "Kuruf 0.2.11: Linux igual a Windows (teclado con RECORD y XGrabKey, voz como Orca)."}
 
 
 def version():
@@ -276,7 +283,7 @@ def armar(salida=SALIDA):
     datos.agregar(f"usr/share/doc/{PAQUETE}/copyright", COPYRIGHT)
     datos.agregar(f"usr/share/doc/{PAQUETE}/changelog.Debian.gz", gzip.compress(
         f"{PAQUETE} ({v}-1) unstable; urgency=low\n\n"
-        f"  * Nuevo nombre provisorio: Kuruf (antes asistente-voz).\n\n"
+        f"  * {CAMBIOS.get(v, 'Nueva versión de Kuruf.')}\n\n"
         f" -- {mantenedor()}  {time.strftime('%a, %d %b %Y %H:%M:%S +0000', time.gmtime(FECHA))}\n"
         .encode("utf-8"), mtime=0))
 
@@ -573,8 +580,247 @@ def armar_pendrive(deb, salida=SALIDA):
     return carpeta
 
 
+# ------------------------------------------------------------ 0.2.11: instalador de doble clic
+
+INSTALAR_KURUF_SH = r"""#!/bin/bash
+# instalar-kuruf.sh de Kuruf 0.2.11 para Debian 13 (MATE). GPL 2 o posterior.
+# Habla cada paso en voz alta, pide la contraseña UNA sola vez, instala lo que falte,
+# instala o actualiza Kuruf, lo deja en el inicio de la sesión y lo abre.
+# NUNCA borra tus datos (~/.config/kuruf): antes de instalar hace una copia de respaldo.
+# Uso: doble clic en instalar-kuruf.desktop, o en la terminal (Control + Alt + T):
+#     bash /media/*/*/instalar-kuruf.sh
+# Registro: ~/kuruf-instalador.log
+
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Abre el instalador sin sudo: bash instalar-kuruf.sh"
+    exit 1
+fi
+cd "$(dirname "$(readlink -f "$0")")" || exit 1
+CARPETA="$(pwd)"
+DEB="$(ls kuruf_*_amd64.deb 2>/dev/null | sort -V | tail -n 1)"
+REGISTRO="$HOME/kuruf-instalador.log"
+DATOS="$HOME/.config/kuruf"
+AUTO="$HOME/.config/autostart/kuruf.desktop"
+DEPENDENCIAS="python3-xlib python3-wxgtk4.0 python3-numpy python3-pyatspi speech-dispatcher wmctrl xdotool xclip pulseaudio-utils libportaudio2"
+VOZ=""
+MANTENER=""
+TMPK=""
+trap '[ -n "$MANTENER" ] && kill "$MANTENER" 2>/dev/null; [ -n "$TMPK" ] && rm -rf "$TMPK"' EXIT
+
+anotar() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$REGISTRO"; }
+pitido() { printf '\a'; sleep 0.3; }
+
+# La misma voz y velocidad que Orca, si Poto ya las dejó en voz.conf.
+SPD_RATE=0; SPD_PITCH=0; SPD_MODULO=""
+[ -f "$HOME/.config/poto/voz.conf" ] && . "$HOME/.config/poto/voz.conf" 2>/dev/null
+elegir_voz() {
+    if command -v spd-say >/dev/null 2>&1 && timeout 15 spd-say -w -l es "Hola" >/dev/null 2>&1; then
+        VOZ="spd"
+        if [ -n "$SPD_MODULO" ] && ! spd-say -O 2>/dev/null | grep -qix "$SPD_MODULO"; then SPD_MODULO=""; fi
+    elif command -v espeak-ng >/dev/null 2>&1; then
+        VOZ="espeak"
+    fi
+    anotar "Voz: ${VOZ:-ninguna}"
+}
+decir() {
+    echo "$1"
+    anotar "DICE: $1"
+    case "$VOZ" in
+        spd) if [ -n "$SPD_MODULO" ]; then
+                 timeout 60 spd-say -w -l es -o "$SPD_MODULO" -r "$SPD_RATE" -p "$SPD_PITCH" -- "$1" >/dev/null 2>&1 || pitido
+             else
+                 timeout 60 spd-say -w -l es -- "$1" >/dev/null 2>&1 || pitido
+             fi ;;
+        espeak) timeout 60 espeak-ng -v es -- "$1" >/dev/null 2>&1 || pitido ;;
+        *) pitido ;;
+    esac
+}
+terminar() {
+    decir "$1 Aprieta Enter para cerrar esta ventana."
+    anotar "Fin, código ${2:-0}"
+    read -r -t 600 _
+    exit "${2:-0}"
+}
+kuruf_corre() { pgrep -u "$(id -u)" -f '/opt/kuruf/iniciar.pyw' >/dev/null 2>&1; }
+contar_datos() { [ -d "$DATOS" ] && find "$DATOS" -type f 2>/dev/null | wc -l || echo 0; }
+
+echo "=== Instalador de Kuruf $(date) ===" >> "$REGISTRO"
+elegir_voz
+decir "Hola Panky. Soy el instalador de Kuruf. Te digo cada paso en voz alta. Tus datos de Kuruf no se borran."
+
+# 1. El paquete
+if [ -z "$DEB" ]; then
+    terminar "No encontré el paquete kuruf punto deb junto a este instalador. Copia los archivos completos al pendrive." 1
+fi
+NUEVA="$(dpkg-deb -f "$DEB" Version 2>/dev/null)"
+ANTES="$(dpkg-query -W -f='${Version}' kuruf 2>/dev/null)"
+anotar "Paquete: $DEB (versión $NUEVA). Instalada antes: ${ANTES:-ninguna}"
+if [ -n "$ANTES" ]; then
+    decir "Paso 1. Tienes Kuruf ${ANTES%-*}. Lo voy a actualizar a la versión ${NUEVA%-*}."
+else
+    decir "Paso 1. Voy a instalar Kuruf ${NUEVA%-*}."
+fi
+
+# 2. Respaldo de tus datos (nunca se borran)
+N_ANTES="$(contar_datos)"
+if [ -d "$DATOS" ]; then
+    RESP="$HOME/.config/kuruf-respaldo-$(date '+%Y-%m-%d_%H%M')"
+    if cp -a "$DATOS" "$RESP" 2>>"$REGISTRO"; then
+        decir "Paso 2. Guardé una copia de tus datos de Kuruf, por si acaso. Son $N_ANTES archivos."
+        anotar "Respaldo de datos: $RESP ($N_ANTES archivos)"
+    else
+        terminar "No pude copiar tus datos de Kuruf. Por seguridad no instalo nada." 1
+    fi
+else
+    decir "Paso 2. Todavía no hay datos de Kuruf que respaldar."
+fi
+
+# 3. Contraseña, una sola vez
+decir "Paso 3. Escribe tu contraseña de Debian y aprieta Enter. Mientras escribes no se escucha nada; es normal. La pido una sola vez."
+while read -r -t 0.1 -n 1000 _basura 2>/dev/null; do :; done
+if ! sudo -v; then
+    terminar "No pude obtener el permiso. No instalé nada." 1
+fi
+( while true; do sudo -n true 2>/dev/null; sleep 50; done ) &
+MANTENER=$!
+
+# 4. Cerrar el Kuruf que esté abierto (se vuelve a abrir al final)
+if kuruf_corre; then
+    decir "Paso 4. Cierro el Kuruf que está abierto, para cambiarlo por el nuevo."
+    pkill -TERM -u "$(id -u)" -f '/opt/kuruf/iniciar.pyw' 2>/dev/null
+    for i in 1 2 3 4 5 6 7 8 9 10; do kuruf_corre || break; sleep 1; done
+    kuruf_corre && pkill -KILL -u "$(id -u)" -f '/opt/kuruf/iniciar.pyw' 2>/dev/null
+else
+    decir "Paso 4. Kuruf no estaba abierto."
+fi
+
+# 5. Instalar (dependencias y Kuruf juntos; apt baja lo que falte)
+decir "Paso 5. Instalo Kuruf y lo que le falta. Puede tardar unos minutos y necesita internet."
+TMPK="$(mktemp -d /tmp/kuruf-XXXXXX)"; chmod 755 "$TMPK"
+cp "$DEB" "$TMPK/" && chmod 644 "$TMPK/$(basename "$DEB")"
+instalar() { sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=180 install -y "$TMPK/$(basename "$DEB")" $DEPENDENCIAS >> "$REGISTRO" 2>&1; }
+if ! instalar; then
+    decir "La primera vez no resultó. Actualizo la lista de paquetes y pruebo otra vez."
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=180 update >> "$REGISTRO" 2>&1
+    if ! instalar; then
+        terminar "No se pudo instalar. Puede faltar internet. Quedó anotado en kuruf guion instalador punto log." 1
+    fi
+fi
+AHORA="$(dpkg-query -W -f='${Version}' kuruf 2>/dev/null)"
+anotar "Versión instalada ahora: $AHORA"
+if [ "$AHORA" != "$NUEVA" ]; then
+    terminar "Algo no cuadra: quedó instalada la versión $AHORA. Quedó anotado para Claude." 1
+fi
+N_DESPUES="$(contar_datos)"
+anotar "Archivos de datos antes: $N_ANTES, después: $N_DESPUES"
+if [ "$N_DESPUES" -lt "$N_ANTES" ]; then
+    decir "Atención: faltan datos de Kuruf. Están en la copia de respaldo, en la carpeta punto config."
+fi
+decir "Listo, Kuruf ${AHORA%-*} quedó instalado. Tus datos siguen ahí."
+
+# 6. Inicio automático de la sesión MATE
+mkdir -p "$(dirname "$AUTO")"
+cat > "$AUTO" <<'EOAUTO'
+[Desktop Entry]
+Type=Application
+Name=Kuruf
+Exec=/usr/bin/kuruf
+Icon=kuruf
+NoDisplay=true
+X-MATE-Autostart-enabled=true
+X-MATE-Autostart-Delay=5
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+EOAUTO
+anotar "Inicio automático: $AUTO"
+decir "Paso 6. Kuruf queda en el inicio de tu sesión: se abre solo cada vez que entras."
+
+# 7. Abrir Kuruf y cómo probarlo
+decir "Paso 7. Abro Kuruf."
+setsid /usr/bin/kuruf >/dev/null 2>&1 < /dev/null &
+for i in $(seq 1 20); do kuruf_corre && break; sleep 1; done
+sleep 8
+if kuruf_corre; then
+    anotar "Kuruf corriendo"
+    decir "Kuruf está abierto. Toca dos veces Control derecho y mantenlo. Di: hola."
+else
+    anotar "Kuruf NO quedó corriendo"
+    decir "Kuruf no se quedó abierto. Ábrelo desde el menú, en Acceso universal. Quedó anotado para Claude."
+fi
+terminar "Terminé."
+"""
+
+INSTALAR_KURUF_DESKTOP = """[Desktop Entry]
+Type=Application
+Name=Instalar Kuruf {v}
+Comment=Instala o actualiza Kuruf, el asistente de voz. Habla cada paso y pide la contraseña una vez. No borra tus datos.
+Exec=sh -c 'exec bash "$(dirname "$1")/instalar-kuruf.sh"' instalar %k
+Icon=system-software-install
+Terminal=true
+Categories=Accessibility;
+"""
+
+LEEME_KURUF_LINUX = """KURUF {v} PARA LINUX (Debian 13 con MATE)
+Software libre, GPL 2 o posterior.
+
+QUÉ HAY NUEVO EN {v}
+- La tecla para hablar ya funciona en Linux: Control derecho y todas sus combinaciones,
+  igual que en Windows (doble toque manteniendo para hablar, un toque para callar,
+  F12 consola, F11, R, T, U, M, F9, Bloq Mayús o Insert, Barra espaciadora, Enter,
+  Escape y Shift + Q).
+- Kuruf habla con la misma voz de Orca (Piper, voz MALE1) y a la misma velocidad.
+  Orca no le habla encima; un toque de Control derecho calla a Kuruf.
+- Control derecho + M y Control derecho + F9 cambian el micrófono y la salida de
+  sonido de todo el sistema.
+- El tutorial y la ayuda nombran las teclas de Orca en vez de las de NVDA.
+- Lo que todavía no existe en Linux lo dice con la voz: "Esto todavía no está en Linux."
+
+CÓMO INSTALAR
+1. Doble clic en "instalar-kuruf.desktop" (Instalar Kuruf). Si Linux pregunta,
+   elige "Confiar y ejecutar" o "Ejecutar".
+2. Si el doble clic no funciona: aprieta Control + Alt + T, escribe
+       bash /media/*/*/instalar-kuruf.sh
+   y aprieta Enter.
+3. El instalador habla cada paso, pide la contraseña de Debian una sola vez,
+   instala lo que falte (necesita internet), cierra el Kuruf viejo, instala o
+   actualiza, deja Kuruf en el inicio de la sesión y lo abre.
+4. Al final dice cómo probarlo: "Toca dos veces Control derecho y mantenlo. Di: hola."
+
+TUS DATOS
+- Tus datos (configuración, agenda, nombre) están en ~/.config/kuruf. Ni el
+  instalador ni "apt remove" ni "apt purge" los borran.
+- Antes de instalar, el instalador hace una copia en ~/.config/kuruf-respaldo-FECHA.
+
+REGISTRO
+- Lo que hizo el instalador: ~/kuruf-instalador.log
+- Lo que hace Kuruf: ~/.config/kuruf/asistente.log
+
+ORDEN EN LINUX
+Primero Poto 7, después este instalador de Kuruf, reiniciar, y al final Pota 6.
+"""
+
+
+def armar_pendrive_kuruf(deb, salida=SALIDA):
+    """0.2.11: los 4 archivos de Kuruf para el pendrive: kuruf_VERSION_amd64.deb,
+    instalar-kuruf.sh, instalar-kuruf.desktop y LEEME-Kuruf-Linux.txt (saltos de línea LF)."""
+    import shutil
+
+    v = version()
+    carpeta = salida / "pendrive-kuruf"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for viejo in carpeta.glob("kuruf_*_amd64.deb"):
+        if viejo.name != f"{PAQUETE}_{v}_amd64.deb":
+            print(f"Atención: en {carpeta} queda otro paquete: {viejo.name}")
+    shutil.copy2(deb, carpeta / f"{PAQUETE}_{v}_amd64.deb")
+    (carpeta / "instalar-kuruf.sh").write_bytes(INSTALAR_KURUF_SH.encode("utf-8"))
+    (carpeta / "instalar-kuruf.desktop").write_bytes(INSTALAR_KURUF_DESKTOP.format(v=v).encode("utf-8"))
+    (carpeta / "LEEME-Kuruf-Linux.txt").write_bytes(LEEME_KURUF_LINUX.format(v=v).encode("utf-8"))
+    return carpeta
+
+
 if __name__ == "__main__":
     deb = armar()
     print(f"Paquete listo: {deb}")
     print(f"Carpeta para pendrive: {armar_pendrive(deb)}")
+    print(f"Carpeta de Kuruf para el pendrive de Panky: {armar_pendrive_kuruf(deb)}")
     sys.exit(0)

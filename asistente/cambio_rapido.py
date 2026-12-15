@@ -22,6 +22,7 @@ anota y Kuruf sigue funcionando.
 """
 
 import logging
+import sys
 import threading
 
 from . import nombres_dispositivos as nd
@@ -112,9 +113,14 @@ class CambioRapido:
         actual = self._indice_microfono_actual(simples, lista)
         i = siguiente_indice(actual, len(simples), paso)
         numero, simple, tecnico = simples[i]
-        nombre = nombre_para_kuruf(tecnico, nombres_kuruf)
+        if sys.platform == "win32":
+            nombre = nombre_para_kuruf(tecnico, nombres_kuruf)
+        else:
+            # 0.2.11: en Linux, Kuruf escucha el micrófono predeterminado (PipeWire o PulseAudio),
+            # que se cambia aquí abajo con pactl o wpctl: así Kuruf y los demás usan el mismo.
+            nombre = ""
         # Se queda en el elegido aunque falle: nunca salta solo al siguiente.
-        self.config.set("microfono", "nombre", nombre or tecnico[:LARGO_NOMBRE_MME])
+        self.config.set("microfono", "nombre", nombre if nombre is not None else tecnico[:LARGO_NOMBRE_MME])
         try:
             self.config.guardar()
         except OSError:
