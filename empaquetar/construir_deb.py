@@ -646,7 +646,7 @@ contar_datos() { [ -d "$DATOS" ] && find "$DATOS" -type f 2>/dev/null | wc -l ||
 
 echo "=== Instalador de Kuruf $(date) ===" >> "$REGISTRO"
 elegir_voz
-decir "Hola Panky. Soy el instalador de Kuruf. Te digo cada paso en voz alta. Tus datos de Kuruf no se borran."
+decir "Hola. Soy el instalador de Kuruf. Te digo cada paso en voz alta. Tus datos de Kuruf no se borran."
 
 # 1. El paquete
 if [ -z "$DEB" ]; then
@@ -794,9 +794,6 @@ TUS DATOS
 REGISTRO
 - Lo que hizo el instalador: ~/kuruf-instalador.log
 - Lo que hace Kuruf: ~/.config/kuruf/asistente.log
-
-ORDEN EN LINUX
-Primero Poto 7, después este instalador de Kuruf, reiniciar, y al final Pota 6.
 """
 
 
